@@ -1,0 +1,147 @@
+const API_BASE = (import.meta.env.VITE_API_URL || '') + '/api/v1';
+
+export async function apiRequest(endpoint, options = {}) {
+  const token = localStorage.getItem('vexplore_token');
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(options.headers || {})
+  };
+
+  const response = await fetch(`${API_BASE}${endpoint}`, {
+    ...options,
+    headers
+  });
+
+  if (response.status === 401) {
+    localStorage.removeItem('vexplore_token');
+    localStorage.removeItem('vexplore_user');
+    window.dispatchEvent(new Event('auth-expired'));
+  }
+
+  if (!response.ok) {
+    let errorDetail = 'API request failed';
+    try {
+      const data = await response.json();
+      errorDetail = data.detail || errorDetail;
+    } catch (e) {}
+    throw new Error(errorDetail);
+  }
+
+  return response.json();
+}
+
+export const api = {
+  // Auth
+  login: (username, password) =>
+    apiRequest('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password })
+    }),
+  getMe: () => apiRequest('/auth/me'),
+
+  // Classifications
+  getCategories: () => apiRequest('/classifications/categories'),
+  getTypes: () => apiRequest('/classifications/types'),
+  getPlanningModes: () => apiRequest('/classifications/planning-modes'),
+
+  // Trips
+  getTrips: (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return apiRequest(`/trips/?${q}`);
+  },
+  getTrip: (id) => apiRequest(`/trips/${id}`),
+  createTrip: (data) =>
+    apiRequest('/trips/', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    }),
+  updateTripBase: (id, data) =>
+    apiRequest(`/trips/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data)
+    }),
+  deleteTrip: (id) =>
+    apiRequest(`/trips/${id}`, {
+      method: 'DELETE'
+    }),
+
+  // Trip Steps
+  updateBasicInfo: (id, data) =>
+    apiRequest(`/trips/${id}/basic-info`, {
+      method: 'PUT',
+      body: JSON.stringify(data)
+    }),
+  updateParticipants: (id, data) =>
+    apiRequest(`/trips/${id}/participants`, {
+      method: 'PUT',
+      body: JSON.stringify(data)
+    }),
+  calculateRooms: (id, params) =>
+    apiRequest(`/trips/${id}/room-allocation/calculate`, {
+      method: 'POST',
+      body: JSON.stringify(params)
+    }),
+  updateTravelSegments: (id, data) =>
+    apiRequest(`/trips/${id}/travel-segments`, {
+      method: 'PUT',
+      body: JSON.stringify(data)
+    }),
+  updateAccommodations: (id, data) =>
+    apiRequest(`/trips/${id}/accommodations`, {
+      method: 'PUT',
+      body: JSON.stringify(data)
+    }),
+  updateMeals: (id, data) =>
+    apiRequest(`/trips/${id}/meals`, {
+      method: 'PUT',
+      body: JSON.stringify(data)
+    }),
+  updateActivities: (id, data) =>
+    apiRequest(`/trips/${id}/activities`, {
+      method: 'PUT',
+      body: JSON.stringify(data)
+    }),
+  updateVisas: (id, data) =>
+    apiRequest(`/trips/${id}/visas`, {
+      method: 'PUT',
+      body: JSON.stringify(data)
+    }),
+  updateInsurances: (id, data) =>
+    apiRequest(`/trips/${id}/insurances`, {
+      method: 'PUT',
+      body: JSON.stringify(data)
+    }),
+  updateOverheads: (id, data) =>
+    apiRequest(`/trips/${id}/overheads`, {
+      method: 'PUT',
+      body: JSON.stringify(data)
+    }),
+  updateCostSummary: (id, data) =>
+    apiRequest(`/trips/${id}/cost-summary`, {
+      method: 'PUT',
+      body: JSON.stringify(data)
+    }),
+  submitApproval: (id, data) =>
+    apiRequest(`/trips/${id}/approvals`, {
+      method: 'POST',
+      body: JSON.stringify(data)
+    }),
+  getTripChanges: (id) => apiRequest(`/trips/${id}/changes`),
+
+  // Users & Admin
+  getUsers: () => apiRequest('/users/'),
+  createUser: (data) =>
+    apiRequest('/users/', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    }),
+  deleteUser: (id) =>
+    apiRequest(`/users/${id}`, {
+      method: 'DELETE'
+    }),
+  getAuditLogs: (tripId) => apiRequest(tripId ? `/audit/?trip_id=${tripId}` : '/audit/'),
+
+  // Export
+  getExcelDownloadUrl: (id) => `/api/v1/export/${id}/excel`,
+};

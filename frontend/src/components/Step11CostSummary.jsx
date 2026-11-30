@@ -1,0 +1,893 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { 
+  ArrowLeft, FileSpreadsheet, CheckCircle, Send, AlertTriangle, 
+  XCircle, RefreshCw, Users, TrendingUp
+} from 'lucide-react';
+import { api } from '../api/client';
+import { useAuth } from '../context/AuthContext';
+import { getCurrencySymbol } from '../utils/currencies';
+
+export default function Step11CostSummary({ trip, onUpdateSummary, onPrev, onRefresh }) {
+  const { user, isSuperAdmin } = useAuth();
+  const summary = trip?.cost_summary || {};
+
+  const currency = trip?.basic_info?.currency || 'INR';
+  const currencySymbol = getCurrencySymbol(currency);
+  const exchangeRate = parseFloat(trip?.basic_info?.exchange_rate) || 1.0;
+  
+  const isDomestic = trip?.category?.name?.toLowerCase().includes('domestic') || trip?.category_id === 1;
+
+  // Check if trip is a Commercial or FIT Trip
+  const tripTypeName = trip?.trip_type?.name?.toLowerCase() || trip?.type?.name?.toLowerCase() || '';
+  const isCommercialOrFit = 
+    tripTypeName.includes('commercial') ||
+    tripTypeName.includes('fit') ||
+    trip?.type_id === 2 ||
+    trip?.type_id === 3;
+
+  // Local state for interactive pricing controls
+  const [marginType, setMarginType] = useState(summary.margin_type || 'percentage'); // 'percentage' | 'amount'
+  const [marginPercentage, setMarginPercentage] = useState(summary.margin_percentage !== undefined && summary.margin_percentage !== null ? summary.margin_percentage : 10.0);
+  const [marginAmount, setMarginAmount] = useState(summary.margin_amount !== undefined && summary.margin_amount !== null ? summary.margin_amount : 0.0);
+
+  const [gstPercentage, setGstPercentage] = useState(summary.gst_percentage !== undefined && summary.gst_percentage !== null ? summary.gst_percentage : 5.0);
+
+  const [tcsType, setTcsType] = useState(summary.tcs_type || 'percentage'); // 'percentage' | 'amount'
+  const [tcsPercentage, setTcsPercentage] = useState(summary.tcs_percentage !== undefined && summary.tcs_percentage !== null ? summary.tcs_percentage : (isDomestic ? 0.0 : 5.0));
+  const [tcsAmount, setTcsAmount] = useState(summary.tcs_amount !== undefined && summary.tcs_amount !== null ? summary.tcs_amount : 0.0);
+
+  // Paying pax calculation:
+  // - If Commercial or FIT: every adult and kid is payable except staff
+  // - If Institute: only students are payable
+  const studentsCount = (trip?.participants?.girls_count || 0) + (trip?.participants?.boys_count || 0);
+  const adultsCount = (trip?.participants?.female_faculty_count || 0) + (trip?.participants?.male_faculty_count || 0);
+  const defaultPayableCount = isCommercialOrFit ? (studentsCount + adultsCount) : studentsCount;
+
+  const initialPayingCount = summary.payable_count || defaultPayableCount || (trip?.participants?.total_pax || 20);
+  const [payingStudents, setPayingStudents] = useState(initialPayingCount);
+
+  const [approvalComment, setApprovalComment] = useState('');
+  const [submittingAction, setSubmittingAction] = useState(false);
+
+  const tripIdRef = useRef(trip?.id);
+  // Sync state only when switching to a different trip, preventing typing resets
+  useEffect(() => {
+    if (summary && trip?.id && trip.id !== tripIdRef.current) {
+      tripIdRef.current = trip.id;
+      if (summary.margin_type) setMarginType(summary.margin_type);
+      if (summary.margin_percentage !== undefined && summary.margin_percentage !== null) setMarginPercentage(summary.margin_percentage);
+      if (summary.margin_amount !== undefined && summary.margin_amount !== null) setMarginAmount(summary.margin_amount);
+      if (summary.gst_percentage !== undefined && summary.gst_percentage !== null) setGstPercentage(summary.gst_percentage);
+      if (summary.tcs_type) setTcsType(summary.tcs_type);
+      if (summary.tcs_percentage !== undefined && summary.tcs_percentage !== null) setTcsPercentage(summary.tcs_percentage);
+      if (summary.tcs_amount !== undefined && summary.tcs_amount !== null) setTcsAmount(summary.tcs_amount);
+      if (summary.payable_count || summary.total_students) {
+        setPayingStudents(summary.payable_count || summary.total_students);
+      }
+    }
+  }, [trip?.id, summary]);
+
+  // Bucket Calculations
+  const bucketA_FC = parseFloat(summary.bucket_foreign_amount !== undefined ? summary.bucket_foreign_amount : (currency !== 'INR' ? summary.total_direct_costs : 0)) || 0;
+  const bucketA_INR = currency !== 'INR' ? (bucketA_FC * exchangeRate) : 0;
+  const bucketB_INR = parseFloat(summary.bucket_inr_amount !== undefined ? summary.bucket_inr_amount : (currency === 'INR' ? (parseFloat(summary.total_direct_costs || 0) + parseFloat(summary.overheads_cost || 0)) : summary.overheads_cost)) || 0;
+  
+  const netCost = parseFloat(summary.subtotal || (bucketA_INR + bucketB_INR)) || 0;
+
+  // Margin Computation (supports empty string for complete deletion)
+  const activeMarginAmount = marginType === 'amount' 
+    ? (marginAmount === '' ? 0 : (parseFloat(marginAmount) || 0))
+    : (netCost * ((marginPercentage === '' ? 0 : (parseFloat(marginPercentage) || 0)) / 100));
+    
+  const activeMarginPercentage = marginType === 'amount'
+    ? (netCost > 0 ? ((activeMarginAmount / netCost) * 100) : 0)
+    : (marginPercentage === '' ? 0 : (parseFloat(marginPercentage) || 0));
+
+  const quotedCost = netCost + activeMarginAmount;
+
+  // GST Computation (applied on Quoted Cost)
+  const activeGstPercentage = gstPercentage === '' ? 0 : (parseFloat(gstPercentage) || 0);
+  const activeGstAmount = quotedCost * (activeGstPercentage / 100);
+  const postGstTotal = quotedCost + activeGstAmount;
+
+  // TCS Computation (Strictly 0 for Domestic; on post-GST total for International)
+  const activeTcsAmount = isDomestic
+    ? 0
+    : (tcsType === 'amount' 
+        ? (tcsAmount === '' ? 0 : (parseFloat(tcsAmount) || 0))
+        : (postGstTotal * ((tcsPercentage === '' ? 0 : (parseFloat(tcsPercentage) || 0)) / 100)));
+
+  const activeTcsPercentage = isDomestic
+    ? 0
+    : (tcsType === 'amount'
+        ? (postGstTotal > 0 ? ((activeTcsAmount / postGstTotal) * 100) : 0)
+        : (tcsPercentage === '' ? 0 : (parseFloat(tcsPercentage) || 0)));
+
+  const grandTotal = isDomestic
+    ? (postGstTotal)
+    : (postGstTotal + activeTcsAmount);
+
+  const currentPayableCount = (payingStudents === '' || parseInt(payingStudents) <= 0) ? 1 : (parseInt(payingStudents) || 1);
+  const costPerStudentBeforeTax = currentPayableCount > 0 ? (netCost / currentPayableCount) : 0;
+  const costPerStudentAfterTax = currentPayableCount > 0 ? (grandTotal / currentPayableCount) : 0;
+  const costPerStudent = costPerStudentAfterTax;
+  const netProfit = activeMarginAmount;
+  const profitPerStudent = currentPayableCount > 0 ? (netProfit / currentPayableCount) : 0;
+
+  // Debounced API sync to avoid network spam and input overwriting while typing
+  const debounceTimerRef = useRef(null);
+
+  const pushUpdate = (updatedState) => {
+    const nextMarginType = updatedState.marginType ?? marginType;
+    const nextMarginPct = updatedState.marginPercentage !== undefined 
+      ? (updatedState.marginPercentage === '' ? 0 : parseFloat(updatedState.marginPercentage) || 0) 
+      : activeMarginPercentage;
+    const nextMarginAmt = updatedState.marginAmount !== undefined 
+      ? (updatedState.marginAmount === '' ? 0 : parseFloat(updatedState.marginAmount) || 0) 
+      : activeMarginAmount;
+    
+    const nextGstPct = updatedState.gstPercentage !== undefined 
+      ? (updatedState.gstPercentage === '' ? 0 : parseFloat(updatedState.gstPercentage) || 0) 
+      : activeGstPercentage;
+    
+    const nextTcsType = updatedState.tcsType ?? tcsType;
+    const nextTcsPct = isDomestic 
+      ? 0 
+      : (updatedState.tcsPercentage !== undefined 
+          ? (updatedState.tcsPercentage === '' ? 0 : parseFloat(updatedState.tcsPercentage) || 0) 
+          : activeTcsPercentage);
+    const nextTcsAmt = isDomestic 
+      ? 0 
+      : (updatedState.tcsAmount !== undefined 
+          ? (updatedState.tcsAmount === '' ? 0 : parseFloat(updatedState.tcsAmount) || 0) 
+          : activeTcsAmount);
+
+    const nextPayable = updatedState.payingStudents !== undefined 
+      ? (updatedState.payingStudents === '' ? currentPayableCount : parseInt(updatedState.payingStudents) || currentPayableCount) 
+      : currentPayableCount;
+
+    if (onUpdateSummary) {
+      onUpdateSummary({
+        margin_type: nextMarginType,
+        margin_percentage: nextMarginPct,
+        margin_amount: nextMarginAmt,
+        gst_percentage: nextGstPct,
+        tcs_type: nextTcsType,
+        tcs_percentage: nextTcsPct,
+        tcs_amount: nextTcsAmt,
+        payable_count: nextPayable,
+        contingency_percentage: 0.0,
+        tds_percentage: 0.0,
+      });
+    }
+  };
+
+  const debouncedPushUpdate = (updatedState) => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
+    debounceTimerRef.current = setTimeout(() => {
+      pushUpdate(updatedState);
+    }, 500);
+  };
+
+  const flushUpdate = (updatedState = {}) => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    pushUpdate(updatedState);
+  };
+
+  const handleMarginTypeToggle = (type) => {
+    setMarginType(type);
+    if (type === 'amount') {
+      const amt = (netCost * (activeMarginPercentage / 100)).toFixed(2);
+      setMarginAmount(amt);
+      flushUpdate({ marginType: type, marginAmount: amt });
+    } else {
+      const pct = netCost > 0 ? ((activeMarginAmount / netCost) * 100).toFixed(2) : '10.00';
+      setMarginPercentage(pct);
+      flushUpdate({ marginType: type, marginPercentage: pct });
+    }
+  };
+
+  const handleTcsTypeToggle = (type) => {
+    setTcsType(type);
+    if (type === 'amount') {
+      const amt = (postGstTotal * (activeTcsPercentage / 100)).toFixed(2);
+      setTcsAmount(amt);
+      flushUpdate({ tcsType: type, tcsAmount: amt });
+    } else {
+      const pct = postGstTotal > 0 ? ((activeTcsAmount / postGstTotal) * 100).toFixed(2) : '5.00';
+      setTcsPercentage(pct);
+      flushUpdate({ tcsType: type, tcsPercentage: pct });
+    }
+  };
+
+  const handleApprovalAction = async (action, customComment = null) => {
+    const finalComment = customComment !== null ? customComment : approvalComment;
+    setSubmittingAction(true);
+    try {
+      await api.submitApproval(trip.id, {
+        action,
+        comment: finalComment
+      });
+      setApprovalComment('');
+      alert(`Trip status successfully updated to: ${action}`);
+      if (onRefresh) onRefresh();
+    } catch (err) {
+      alert(`Approval error: ${err.message}`);
+    } finally {
+      setSubmittingAction(false);
+    }
+  };
+
+  const handleRequestRevisionClick = () => {
+    if (!approvalComment.trim()) {
+      const note = window.prompt("Please enter a revision note for the operator (explaining what needs to be changed):");
+      if (!note || !note.trim()) return;
+      handleApprovalAction('Revision Required', note.trim());
+    } else {
+      handleApprovalAction('Revision Required', approvalComment.trim());
+    }
+  };
+
+  const downloadExcel = () => {
+    const url = api.getExcelDownloadUrl(trip.id);
+    const token = localStorage.getItem('vexplore_token');
+    fetch(url, {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+      .then(res => res.blob())
+      .then(blob => {
+        const link = document.createElement('a');
+        link.href = window.URL.createObjectURL(blob);
+        link.download = `V-Explore_Cost_Sheet_${(trip?.trip_name || 'Trip').replace(/\s+/g, '_')}_${trip.id}.xlsx`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      })
+      .catch(err => alert("Error downloading Excel: " + err.message));
+  };
+
+  return (
+    <div className="space-y-6">
+      
+      {/* Main Quotation Sheet Container - Light Theme Architecture matching reference */}
+      <div className="bg-white rounded-3xl border border-[#EEE9DF] p-6 sm:p-8 shadow-xs space-y-8">
+        
+        {/* Top Header Row */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+          <div>
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#10264B] tracking-tight">
+              Commercial quotation & cost summary
+            </h2>
+            <p className="text-xs text-slate-500 mt-1">
+              {isDomestic ? 'Domestic tour · TCS exempt' : 'International tour · TCS applicable'} 
+              <span className="mx-1.5 text-slate-300">•</span>
+              Status: <span className="font-semibold text-slate-700">{trip?.status || 'Draft'} v{trip?.version || 1}</span>
+              {currency !== 'INR' && (
+                <>
+                  <span className="mx-1.5 text-slate-300">•</span>
+                  Active currency: <strong className="text-amber-800">{currency} ({currencySymbol}) @ ₹{exchangeRate}</strong>
+                </>
+              )}
+            </p>
+          </div>
+
+          <div className="flex items-center space-x-3 self-start sm:self-auto shrink-0">
+            <button
+              type="button"
+              onClick={onPrev}
+              className="px-5 py-2 rounded-xl bg-[#FEF9EE] hover:bg-[#FDF3DE] text-slate-700 font-bold text-xs border border-[#F2E8D5] transition-all cursor-pointer"
+            >
+              Back
+            </button>
+            <button
+              onClick={downloadExcel}
+              className="flex items-center space-x-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-xs transition-all cursor-pointer"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-[#FACC15]" />
+              <span>Download cost sheet (.xlsx)</span>
+            </button>
+          </div>
+        </div>
+
+        {/* 4-Column Executive Summary KPI Row */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 pt-1 pb-3">
+          
+          {/* 1. Final Package Total */}
+          <div>
+            <span className="text-xs text-slate-400 font-medium block mb-1">
+              Final package total
+            </span>
+            <div className="font-serif text-3xl sm:text-4xl font-extrabold text-[#10264B] tracking-tight whitespace-nowrap">
+              ₹{grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+            </div>
+            {currency !== 'INR' && (
+              <span className="text-[11px] text-slate-400 font-normal block mt-0.5">
+                ≈ {currencySymbol} {(grandTotal / exchangeRate).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+              </span>
+            )}
+          </div>
+
+          {/* 2. Quoted per student / pax (After Tax) */}
+          <div>
+            <span className="text-xs text-slate-400 font-medium block mb-1">
+              {isCommercialOrFit ? 'Cost / paying pax' : 'Cost / student'}
+            </span>
+            <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight whitespace-nowrap">
+              ₹{costPerStudentAfterTax.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+            </div>
+            <div className="flex flex-col text-[11px] font-medium mt-0.5 space-y-0.5">
+              <span className="text-amber-800 font-semibold">
+                Before tax: ₹{costPerStudentBeforeTax.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+              </span>
+              <span className="text-slate-400">
+                {isDomestic ? 'Incl. GST' : 'Incl. GST & TCS'}
+              </span>
+            </div>
+          </div>
+
+          {/* 3. Paying students / pax */}
+          <div>
+            <span className="text-xs text-slate-400 font-medium block mb-1">
+              {isCommercialOrFit ? 'Paying participants' : 'Paying students'}
+            </span>
+            <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+              {currentPayableCount}
+            </div>
+            <span className="text-[11px] text-slate-400 font-normal block mt-0.5">
+              {isCommercialOrFit ? 'Tour staff costs absorbed' : 'Faculty & staff costs absorbed'}
+            </span>
+          </div>
+
+          {/* 4. Net profit */}
+          <div>
+            <span className="text-xs text-slate-400 font-medium block mb-1">
+              Net profit
+            </span>
+            <div className="text-2xl sm:text-3xl font-extrabold text-emerald-600 tracking-tight whitespace-nowrap">
+              ₹{netProfit.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+            </div>
+            <span className="text-[11px] text-emerald-700 font-medium block mt-0.5">
+              ₹{profitPerStudent.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} / {isCommercialOrFit ? 'pax' : 'student'}
+            </span>
+          </div>
+
+        </div>
+
+        {/* Two-Column Structured Flow Section */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 pt-4 border-t border-slate-100">
+          
+          {/* LEFT COLUMN: Cost Build-up (Timeline Stepper) */}
+          <div className="space-y-6">
+            <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+              Cost build-up
+            </h3>
+
+            {/* Stepper container with interconnected line */}
+            <div className="relative border-l-2 border-slate-200 ml-2.5 pl-6 space-y-7 pb-2">
+              
+              {/* Step 1: Total net cost */}
+              <div className="relative">
+                {/* Node icon */}
+                <div className="absolute -left-[31px] top-1 w-3.5 h-3.5 rounded-full border-2 border-slate-400 bg-white" />
+                
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <span className="font-bold text-slate-900 text-sm block">
+                      Total net cost
+                    </span>
+                    <span className="text-xs text-slate-500 font-normal block mt-0.5">
+                      All inputs from steps 3 to 8, converted to INR
+                    </span>
+                    {currency !== 'INR' && (
+                      <span className="text-[11px] text-amber-800 font-medium block mt-0.5">
+                        {currency} {bucketA_FC.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })} @ ₹{exchangeRate} + Direct INR ₹{bucketB_INR.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="text-right shrink-0">
+                    <span className="text-xs font-semibold text-slate-400 mr-2">₹</span>
+                    <span className="font-extrabold text-slate-900 text-base border-b border-slate-300 pb-0.5">
+                      {netCost.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Step 2: Company margin */}
+              <div className="relative">
+                {/* Node icon */}
+                <div className="absolute -left-[31px] top-1 w-3.5 h-3.5 rounded-full border-2 border-slate-400 bg-white" />
+
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <span className="font-bold text-slate-900 text-sm block">
+                      Company margin
+                    </span>
+                    
+                    {/* Toggle Pills: Percent | Amount */}
+                    <div className="inline-flex items-center bg-slate-100 p-0.5 rounded-lg text-xs mt-1.5 border border-slate-200">
+                      <button
+                        type="button"
+                        onClick={() => handleMarginTypeToggle('percentage')}
+                        className={`px-2.5 py-0.5 rounded-md font-bold transition-all cursor-pointer ${
+                          marginType === 'percentage'
+                            ? 'bg-[#FACC15] text-[#854D0E] shadow-2xs'
+                            : 'text-slate-500 hover:text-slate-800'
+                        }`}
+                      >
+                        Percent
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleMarginTypeToggle('amount')}
+                        className={`px-2.5 py-0.5 rounded-md font-bold transition-all cursor-pointer ${
+                          marginType === 'amount'
+                            ? 'bg-[#FACC15] text-[#854D0E] shadow-2xs'
+                            : 'text-slate-500 hover:text-slate-800'
+                        }`}
+                      >
+                        Amount
+                      </button>
+                    </div>
+
+                    <span className="text-xs text-slate-500 font-normal block mt-1.5">
+                      Applied on net cost · {activeMarginPercentage.toFixed(2)}% of net
+                    </span>
+                  </div>
+
+                  <div className="text-right shrink-0 space-y-1">
+                    <div className="font-extrabold text-slate-900 text-base">
+                      ₹{activeMarginAmount.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                    </div>
+                    
+                    {/* Input with underline */}
+                    <div className="inline-flex items-center justify-end space-x-1 border-b border-slate-300 pb-0.5">
+                      <input
+                        type="number"
+                        step="any"
+                        min="0"
+                        value={marginType === 'percentage' ? (marginPercentage !== undefined && marginPercentage !== null ? marginPercentage : '') : (marginAmount !== undefined && marginAmount !== null ? marginAmount : '')}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (marginType === 'percentage') {
+                            setMarginPercentage(val);
+                            debouncedPushUpdate({ marginPercentage: val });
+                          } else {
+                            setMarginAmount(val);
+                            debouncedPushUpdate({ marginAmount: val });
+                          }
+                        }}
+                        onBlur={() => {
+                          if (marginType === 'percentage') {
+                            flushUpdate({ marginPercentage });
+                          } else {
+                            flushUpdate({ marginAmount });
+                          }
+                        }}
+                        className="w-20 text-right font-bold text-slate-800 text-sm bg-transparent focus:outline-none focus:border-amber-500 placeholder:text-slate-300 placeholder:font-normal"
+                        placeholder="00.00"
+                      />
+                      <span className="text-xs font-semibold text-slate-400">
+                        {marginType === 'percentage' ? '%' : '₹'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Step 3: Paying participants */}
+              <div className="relative">
+                {/* Node icon */}
+                <div className="absolute -left-[31px] top-1 w-3.5 h-3.5 rounded-full border-2 border-slate-400 bg-white" />
+
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <span className="font-bold text-slate-900 text-sm block">
+                      {isCommercialOrFit ? 'Paying participants' : 'Paying students'}
+                    </span>
+                    <span className="text-xs text-slate-500 font-normal block mt-0.5">
+                      {isCommercialOrFit 
+                        ? 'Every adult & kid is payable (staff absorbed)' 
+                        : 'Only students are payable (faculty & staff absorbed)'}
+                    </span>
+                    {trip?.participants?.foc_count > 0 && (
+                      <span className="text-[11px] text-emerald-700 font-semibold block mt-0.5">
+                        • {trip.participants.foc_count} FOC complimentary hotel accommodation applied
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="text-right shrink-0 border-b border-slate-300 pb-0.5">
+                    <input
+                      type="number"
+                      min="1"
+                      value={payingStudents !== undefined && payingStudents !== null ? payingStudents : ''}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setPayingStudents(val);
+                        debouncedPushUpdate({ payingStudents: val });
+                      }}
+                      onBlur={() => flushUpdate({ payingStudents })}
+                      className="w-16 text-right font-bold text-slate-800 text-sm bg-transparent focus:outline-none focus:border-amber-500 placeholder:text-slate-300 placeholder:font-normal"
+                      placeholder="00.00"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Step 4: Quoted cost before tax (Solid Yellow Highlight Node) */}
+              <div className="relative pt-1">
+                {/* Highlighted Yellow Node */}
+                <div className="absolute -left-[31px] top-2 w-3.5 h-3.5 rounded-full bg-[#EAB308] border-2 border-white ring-2 ring-[#EAB308]" />
+
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <span className="font-extrabold text-slate-900 text-sm block">
+                      Quoted cost before tax
+                    </span>
+                    <span className="text-xs text-slate-500 font-normal block mt-0.5">
+                      Net cost + margin
+                    </span>
+                  </div>
+
+                  <div className="text-right shrink-0">
+                    <span className="font-black text-slate-900 text-xl tracking-tight">
+                      ₹{quotedCost.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Step 5: Price per person before tax */}
+              <div className="relative pt-1">
+                {/* Node icon */}
+                <div className="absolute -left-[31px] top-1.5 w-3.5 h-3.5 rounded-full border-2 border-amber-500 bg-amber-50" />
+
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <span className="font-bold text-slate-900 text-sm block">
+                      {isCommercialOrFit ? 'Cost per paying pax (before margin & tax)' : 'Cost per student (before margin & tax)'}
+                    </span>
+                    <span className="text-xs text-slate-500 font-normal block mt-0.5">
+                      Net cost ÷ {currentPayableCount} {isCommercialOrFit ? 'paying pax' : 'students'} (pure net cost)
+                    </span>
+                  </div>
+
+                  <div className="text-right shrink-0">
+                    <span className="font-bold text-amber-900 text-base">
+                      ₹{costPerStudentBeforeTax.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                    </span>
+                    <span className="text-[11px] text-slate-400 font-medium block">
+                      / {isCommercialOrFit ? 'pax' : 'student'} (excl. tax)
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          {/* RIGHT COLUMN: Taxes & Additions */}
+          <div className="space-y-6">
+            <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+              Taxes & additions
+            </h3>
+
+            {/* Stepper container with interconnected line */}
+            <div className="relative border-l-2 border-slate-200 ml-2.5 pl-6 space-y-7 pb-2">
+              
+              {/* Step 1: GST */}
+              <div className="relative">
+                {/* Node icon */}
+                <div className="absolute -left-[31px] top-1 w-3.5 h-3.5 rounded-full border-2 border-slate-400 bg-white" />
+
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <span className="font-bold text-slate-900 text-sm block">
+                      GST
+                    </span>
+                    <span className="text-xs text-slate-500 font-normal block mt-0.5">
+                      On quoted cost
+                    </span>
+                  </div>
+
+                  <div className="text-right shrink-0 space-y-1">
+                    <div className="font-extrabold text-slate-900 text-base">
+                      ₹{activeGstAmount.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                    </div>
+                    
+                    {/* Underline input for GST % */}
+                    <div className="inline-flex items-center justify-end space-x-1 border-b border-slate-300 pb-0.5">
+                      <input
+                        type="number"
+                        step="any"
+                        min="0"
+                        value={gstPercentage !== undefined && gstPercentage !== null ? gstPercentage : ''}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setGstPercentage(val);
+                          debouncedPushUpdate({ gstPercentage: val });
+                        }}
+                        onBlur={() => flushUpdate({ gstPercentage })}
+                        className="w-16 text-right font-bold text-slate-800 text-sm bg-transparent focus:outline-none placeholder:text-slate-300 placeholder:font-normal"
+                        placeholder="00.00"
+                      />
+                      <span className="text-xs font-semibold text-slate-400">%</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Step 2: Subtotal after GST */}
+              <div className="relative">
+                {/* Node icon */}
+                <div className="absolute -left-[31px] top-1 w-3.5 h-3.5 rounded-full border-2 border-slate-400 bg-white" />
+
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <span className="font-bold text-slate-900 text-sm block">
+                      Subtotal after GST
+                    </span>
+                    <span className="text-xs text-slate-500 font-normal block mt-0.5">
+                      Quoted cost + GST
+                    </span>
+                  </div>
+
+                  <div className="text-right shrink-0">
+                    <span className="font-black text-slate-900 text-lg">
+                      ₹{postGstTotal.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Step 3: TCS (international) */}
+              <div className="relative">
+                {/* Node icon */}
+                <div className="absolute -left-[31px] top-1 w-3.5 h-3.5 rounded-full border-2 border-slate-400 bg-white" />
+
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <div className="flex items-center space-x-2">
+                      <span className="font-bold text-slate-900 text-sm block">
+                        TCS {isDomestic ? '(domestic: exempt)' : '(international)'}
+                      </span>
+                    </div>
+
+                    {!isDomestic && (
+                      <div className="inline-flex items-center bg-slate-100 p-0.5 rounded-lg text-xs mt-1.5 border border-slate-200">
+                        <button
+                          type="button"
+                          onClick={() => handleTcsTypeToggle('percentage')}
+                          className={`px-2 py-0.5 rounded-md font-bold transition-all cursor-pointer ${
+                            tcsType === 'percentage'
+                              ? 'bg-[#FACC15] text-[#854D0E] shadow-2xs'
+                              : 'text-slate-500 hover:text-slate-800'
+                          }`}
+                        >
+                          Percent
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleTcsTypeToggle('amount')}
+                          className={`px-2 py-0.5 rounded-md font-bold transition-all cursor-pointer ${
+                            tcsType === 'amount'
+                              ? 'bg-[#FACC15] text-[#854D0E] shadow-2xs'
+                              : 'text-slate-500 hover:text-slate-800'
+                          }`}
+                        >
+                          Amount
+                        </button>
+                      </div>
+                    )}
+
+                    <span className="text-xs text-slate-500 font-normal block mt-1.5">
+                      {isDomestic ? 'TCS is ₹0 for domestic packages' : 'On quoted cost + GST'}
+                    </span>
+                  </div>
+
+                  <div className="text-right shrink-0 space-y-1">
+                    <div className="font-extrabold text-slate-900 text-base">
+                      + ₹{activeTcsAmount.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                    </div>
+
+                    {!isDomestic && (
+                      <div className="inline-flex items-center justify-end space-x-1 border-b border-slate-300 pb-0.5">
+                        <input
+                          type="number"
+                          step="any"
+                          min="0"
+                          value={tcsType === 'percentage' ? (tcsPercentage !== undefined && tcsPercentage !== null ? tcsPercentage : '') : (tcsAmount !== undefined && tcsAmount !== null ? tcsAmount : '')}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            if (tcsType === 'percentage') {
+                              setTcsPercentage(val);
+                              debouncedPushUpdate({ tcsPercentage: val });
+                            } else {
+                              setTcsAmount(val);
+                              debouncedPushUpdate({ tcsAmount: val });
+                            }
+                          }}
+                          onBlur={() => {
+                            if (tcsType === 'percentage') {
+                              flushUpdate({ tcsPercentage });
+                            } else {
+                              flushUpdate({ tcsAmount });
+                            }
+                          }}
+                          className="w-16 text-right font-bold text-slate-800 text-sm bg-transparent focus:outline-none placeholder:text-slate-300 placeholder:font-normal"
+                          placeholder="00.00"
+                        />
+                        <span className="text-xs font-semibold text-slate-400">
+                          {tcsType === 'percentage' ? '%' : '₹'}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+            {/* Bottom Grand Total Card (Dark Luxury Hero Card matching reference) */}
+            <div className="rounded-2xl bg-[#10264B] p-5 text-white space-y-3.5 shadow-md mt-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#FACC15] block">
+                    Grand total (after tax)
+                  </span>
+                  <span className="text-[11px] text-slate-300 font-medium block mt-0.5">
+                    Quoted cost + GST {isDomestic ? '' : '+ TCS'}
+                  </span>
+                </div>
+                <span className="font-serif text-3xl font-extrabold text-white tracking-tight">
+                  ₹{grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                </span>
+              </div>
+
+              {/* Price Per Person Breakdown (Before Tax & After Tax) */}
+              <div className="pt-3 border-t border-slate-700/70 space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-slate-300 font-semibold flex items-center space-x-1">
+                    <span>{isCommercialOrFit ? 'Cost per paying pax (before margin & tax)' : 'Cost per student (before margin & tax)'}</span>
+                  </span>
+                  <span className="font-bold text-white text-base">
+                    ₹{costPerStudentBeforeTax.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-[#FACC15] font-bold flex items-center space-x-1">
+                    <span>{isCommercialOrFit ? 'Price per paying pax (after tax)' : 'Price per student (after tax)'}</span>
+                    <span className="text-[10px] text-amber-200 font-mono">({currentPayableCount} pax)</span>
+                  </span>
+                  <span className="font-black text-[#FACC15] text-lg">
+                    ₹{costPerStudentAfterTax.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+
+      {/* Approvals & Governance Card */}
+      <div className="bg-white rounded-3xl border border-[#EEE9DF] p-6 sm:p-7 shadow-xs space-y-4">
+        <h3 className="font-serif text-lg font-bold text-[#10264B]">Approval Governance & Sign-off</h3>
+        <p className="text-xs text-slate-500">
+          {isSuperAdmin 
+            ? "Super Admin decision authority: Review commercial build-up, apply adjustments, and approve or request revision."
+            : "Submit this cost sheet for Super Admin review and executive sign-off."}
+        </p>
+
+        <div className="space-y-3">
+          {isSuperAdmin && (
+            <textarea
+              rows="2"
+              value={approvalComment}
+              onChange={(e) => setApprovalComment(e.target.value)}
+              placeholder="Add revision note or approval remarks for the operator..."
+              className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
+            />
+          )}
+
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Operator Submissions (Draft or Revision Required) */}
+            {(!isSuperAdmin || trip?.status === 'Draft' || trip?.status === 'Revision Required') && (trip?.status === 'Draft' || trip?.status === 'Revision Required') && (
+              <button
+                type="button"
+                disabled={submittingAction}
+                onClick={() => handleApprovalAction('Pending Review', 'Submitted for review')}
+                className="flex items-center space-x-2 px-6 py-2.5 rounded-2xl bg-[#FACC15] hover:bg-[#EAB308] text-slate-900 font-bold text-xs shadow-sm transition-all cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>{trip?.status === 'Revision Required' ? 'Resubmit for Approval' : 'Submit for Approval'}</span>
+              </button>
+            )}
+
+            {/* Status Feedback for Operators */}
+            {!isSuperAdmin && trip?.status === 'Pending Review' && (
+              <div className="flex items-center space-x-2 px-4 py-2.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 font-bold text-xs shadow-2xs">
+                <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                <span>Submitted · Awaiting Super Admin Review</span>
+              </div>
+            )}
+
+            {!isSuperAdmin && trip?.status === 'Approved' && (
+              <div className="flex items-center space-x-2 px-4 py-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-bold text-xs shadow-2xs">
+                <CheckCircle className="w-4 h-4 text-emerald-600" />
+                <span>Officially Approved by Super Admin (Final)</span>
+              </div>
+            )}
+
+            {/* Super Admin Exclusive: Exactly Two Buttons (Approve Trip & Request Revision) */}
+            {isSuperAdmin && (
+              <>
+                <button
+                  type="button"
+                  disabled={submittingAction}
+                  onClick={() => handleApprovalAction('Approved')}
+                  className="flex items-center space-x-2 px-6 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
+                >
+                  <CheckCircle className="w-3.5 h-3.5" />
+                  <span>Approve Trip</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={submittingAction}
+                  onClick={handleRequestRevisionClick}
+                  className="flex items-center space-x-2 px-6 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Request Revision</span>
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Audit Log Approvals History */}
+        {trip?.approvals && trip.approvals.length > 0 && (
+          <div className="pt-4 border-t border-slate-100 space-y-2">
+            <h5 className="text-xs font-bold text-slate-500 uppercase tracking-wider">Approval Audit Trail</h5>
+            <div className="space-y-2">
+              {trip.approvals.map((appr) => (
+                <div key={appr.id} className="text-xs p-3 rounded-xl bg-slate-50 border border-slate-200 flex justify-between items-center">
+                  <div>
+                    <span className="font-bold text-slate-800">{appr.approver?.full_name || 'System Admin'}</span>
+                    <span className="text-slate-500 ml-2">actioned: <strong className="text-amber-800">{appr.action}</strong></span>
+                    {appr.comment && <p className="text-slate-600 mt-0.5 italic">"{appr.comment}"</p>}
+                  </div>
+                  <span className="text-slate-400">{new Date(appr.created_at).toLocaleString()}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+      </div>
+
+      {/* Back button */}
+      <div className="flex justify-start">
+        <button
+          type="button"
+          onClick={onPrev}
+          className="flex items-center space-x-2 px-5 py-2.5 rounded-2xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-bold text-sm transition-all cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to Overheads</span>
+        </button>
+      </div>
+
+    </div>
+  );
+}
