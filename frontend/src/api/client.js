@@ -1,3 +1,5 @@
+import { handleMockRequest } from './mockStorage';
+
 const API_BASE = (import.meta.env.VITE_API_URL || '') + '/api/v1';
 
 export async function apiRequest(endpoint, options = {}) {
@@ -8,27 +10,31 @@ export async function apiRequest(endpoint, options = {}) {
     ...(options.headers || {})
   };
 
-  const response = await fetch(`${API_BASE}${endpoint}`, {
-    ...options,
-    headers
-  });
+  try {
+    const response = await fetch(`${API_BASE}${endpoint}`, {
+      ...options,
+      headers
+    });
 
-  if (response.status === 401) {
-    localStorage.removeItem('vexplore_token');
-    localStorage.removeItem('vexplore_user');
-    window.dispatchEvent(new Event('auth-expired'));
+    if (response.status === 401) {
+      localStorage.removeItem('vexplore_token');
+      localStorage.removeItem('vexplore_user');
+      window.dispatchEvent(new Event('auth-expired'));
+    }
+
+    if (response.ok) {
+      const contentType = response.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        return await response.json();
+      }
+    }
+
+    // If 404, 502, or returned HTML (Vercel SPA rewrite fallback when backend is absent)
+    return await handleMockRequest(endpoint, options);
+  } catch (err) {
+    // When no backend server is reachable (standalone Vercel deployment), fall back to mock engine
+    return await handleMockRequest(endpoint, options);
   }
-
-  if (!response.ok) {
-    let errorDetail = 'API request failed';
-    try {
-      const data = await response.json();
-      errorDetail = data.detail || errorDetail;
-    } catch (e) {}
-    throw new Error(errorDetail);
-  }
-
-  return response.json();
 }
 
 export const api = {
