@@ -19,7 +19,7 @@ export const STEP_DEFINITIONS = [
   { id: 4, label: 'Travel', icon: Plane },
   { id: 5, label: 'Meals', icon: UtensilsCrossed },
   { id: 6, label: 'Activities & Other Expenses', icon: Compass },
-  { id: 7, label: 'Visa / Insurance', icon: ShieldCheck },
+  { id: 7, label: 'Insurance / Visa', icon: ShieldCheck },
   { id: 8, label: 'Overheads', icon: Wallet },
   { id: 9, label: 'Cost Summary', icon: Calculator },
 ];

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowRight, ArrowLeft, Plus, Trash2, UtensilsCrossed, Users, CheckCircle2, AlertCircle, Calculator } from 'lucide-react';
+import { ArrowRight, ArrowLeft, Plus, Trash2, UtensilsCrossed, Calculator } from 'lucide-react';
 import { getCurrencySymbol } from '../utils/currencies';
 
 export default function Step6Meals({ trip, onSave, onNext, onPrev }) {
@@ -17,7 +17,6 @@ export default function Step6Meals({ trip, onSave, onNext, onPrev }) {
   const rosterPax = totalStudents + totalFaculty + totalStaff || 0;
 
   const [passengerCount, setPassengerCount] = useState(rosterPax > 0 ? rosterPax : 7);
-  const [expectedMealsCount, setExpectedMealsCount] = useState(8);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Sync passenger count if roster updates
@@ -84,9 +83,6 @@ export default function Step6Meals({ trip, onSave, onNext, onPrev }) {
 
       if (parsed.length > 0) {
         setPackages(parsed);
-        if (totalMealsFound > 0) {
-          setExpectedMealsCount(totalMealsFound);
-        }
       }
     }
   }, [trip]);
@@ -95,11 +91,9 @@ export default function Step6Meals({ trip, onSave, onNext, onPrev }) {
   const addPackage = () => {
     setPackages(prev => {
       const nextIdx = prev.length + 1;
-      const currentAlloc = prev.reduce((sum, p) => sum + (parseInt(p.meals_count) || 0), 0);
-      const remainingMeals = Math.max(1, expectedMealsCount - currentAlloc);
       return [
         ...prev,
-        createDefaultPackage(nextIdx, remainingMeals > 0 ? remainingMeals : 2, 'per_person')
+        createDefaultPackage(nextIdx, 1, 'per_person')
       ];
     });
   };
@@ -164,8 +158,6 @@ export default function Step6Meals({ trip, onSave, onNext, onPrev }) {
 
   // Totals & Tallies
   const totalAllocatedMeals = packages.reduce((sum, p) => sum + (parseInt(p.meals_count) || 0), 0);
-  const isMealsBalanced = expectedMealsCount > 0 && totalAllocatedMeals === expectedMealsCount;
-  const isMealsOver = expectedMealsCount > 0 && totalAllocatedMeals > expectedMealsCount;
 
   const lumpsumMealsCount = packages
     .filter(p => p.pricing_mode === 'lumpsum')
@@ -194,7 +186,6 @@ export default function Step6Meals({ trip, onSave, onNext, onPrev }) {
             pricing_mode: pkg.pricing_mode,
             rate: parseFloat(pkg.rate) || 0,
             pax_count: parseInt(passengerCount) || 0,
-            expected_total_meals: parseInt(expectedMealsCount) || 0,
             total_cost: subtotal
           })
         };
@@ -268,64 +259,27 @@ export default function Step6Meals({ trip, onSave, onNext, onPrev }) {
         </div>
       </div>
 
-      {/* Streamlined Meals Tally Controls (No background box) */}
+      {/* Streamlined Meals Summary Strip */}
       <div className="flex flex-wrap items-center justify-between text-xs gap-3 py-1">
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Supposed / Planned Total Meals */}
+        <div className="flex flex-wrap items-center gap-3 text-slate-600">
           <div className="flex items-center space-x-1.5 font-bold text-slate-700">
             <UtensilsCrossed className="w-4 h-4 text-amber-700 shrink-0" />
-            <span>Planned Meals:</span>
-            <input
-              type="number"
-              min="1"
-              placeholder="00.00"
-              value={expectedMealsCount !== undefined && expectedMealsCount !== '' ? expectedMealsCount : ''}
-              onChange={(e) => setExpectedMealsCount(e.target.value === '' ? '' : Math.max(1, parseInt(e.target.value) || 1))}
-              className="w-14 px-2 py-1 rounded-xl border border-slate-200 font-bold text-slate-900 text-center bg-white placeholder:text-slate-300 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
-            />
+            <span>Total Meals Configured:</span>
+            <span className="font-bold text-slate-900 px-2 py-0.5 rounded-lg bg-amber-50 border border-amber-200">
+              {totalAllocatedMeals} Meals
+            </span>
           </div>
 
-          {/* Passenger Count */}
-          <div className="flex items-center space-x-1 text-slate-600">
+          <div className="flex items-center space-x-1">
             <span>• Pax:</span>
             <span className="font-bold text-slate-800 px-2 py-0.5 rounded-lg bg-slate-50 border border-slate-200">
               {passengerCount} Pax
             </span>
           </div>
 
-          {/* Allocation Breakdown */}
-          <div className="flex items-center space-x-1 text-slate-600 hidden sm:inline-flex">
-            <span>• Allocated:</span>
-            <span className="font-bold text-slate-800">
-              {totalAllocatedMeals} / {expectedMealsCount}
-            </span>
-            <span className="text-slate-400 text-[11px]">
-              ({lumpsumMealsCount} Lumpsum + {perPersonMealsCount} Per Person)
-            </span>
-          </div>
-        </div>
-
-        {/* Live Tally Status Badge */}
-        <div>
-          {isMealsBalanced ? (
-            <span className="inline-flex items-center space-x-1 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs border border-emerald-300">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>✓ All {expectedMealsCount} Meals Tallied</span>
-            </span>
-          ) : (
-            <span className={`inline-flex items-center space-x-1 px-3 py-1 rounded-full font-bold text-xs border ${
-              isMealsOver 
-                ? 'bg-rose-100 text-rose-800 border-rose-300' 
-                : 'bg-amber-100 text-amber-800 border-amber-300'
-            }`}>
-              <AlertCircle className="w-3.5 h-3.5" />
-              <span>
-                {isMealsOver 
-                  ? `${totalAllocatedMeals - expectedMealsCount} Meals Over Planned` 
-                  : `${expectedMealsCount - totalAllocatedMeals} Meals Remaining`}
-              </span>
-            </span>
-          )}
+          <span className="text-slate-400 text-[11px] hidden sm:inline">
+            ({lumpsumMealsCount} Lumpsum + {perPersonMealsCount} Per Person)
+          </span>
         </div>
       </div>
 
@@ -395,28 +349,41 @@ export default function Step6Meals({ trip, onSave, onNext, onPrev }) {
                 {/* Configuration Row: Meals Count | Mode Toggle | Rate Input | Package Total */}
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
                   
-                  {/* 1. Number of Meals */}
-                  <div className="md:col-span-2">
+                  {/* 1. Number of Meals (with +/- controls inside the card) */}
+                  <div className="md:col-span-3">
                     <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
                       No. of Meals
                     </label>
-                    <div className="relative">
+                    <div className="flex items-center space-x-1.5">
+                      <button
+                        type="button"
+                        onClick={() => updatePackage(idx, 'meals_count', Math.max(0, (parseInt(pkg.meals_count) || 0) - 1))}
+                        className="w-8 h-9 rounded-xl bg-white border border-slate-200 font-bold text-slate-700 hover:bg-slate-100 flex items-center justify-center shrink-0 cursor-pointer"
+                        title="Decrease meals"
+                      >
+                        -
+                      </button>
                       <input
                         type="number"
-                        min="1"
+                        min="0"
                         value={pkg.meals_count !== undefined && pkg.meals_count !== '' ? pkg.meals_count : ''}
-                        onChange={(e) => updatePackage(idx, 'meals_count', e.target.value === '' ? '' : Math.max(1, parseInt(e.target.value) || 1))}
-                        className="w-full pl-3 pr-16 py-2 rounded-2xl border border-slate-200 text-sm font-bold text-slate-800 bg-white placeholder:text-slate-300 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
+                        onChange={(e) => updatePackage(idx, 'meals_count', e.target.value === '' ? '' : Math.max(0, parseInt(e.target.value) || 0))}
+                        className="w-full text-center py-2 px-2 rounded-xl border border-slate-200 text-sm font-bold text-slate-800 bg-white placeholder:text-slate-300 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
                         placeholder="00.00"
                       />
-                      <span className="absolute right-3 top-2.5 text-xs font-semibold text-slate-400 select-none">
-                        Meals
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => updatePackage(idx, 'meals_count', (parseInt(pkg.meals_count) || 0) + 1)}
+                        className="w-8 h-9 rounded-xl bg-white border border-slate-200 font-bold text-slate-700 hover:bg-slate-100 flex items-center justify-center shrink-0 cursor-pointer"
+                        title="Increase meals"
+                      >
+                        +
+                      </button>
                     </div>
                   </div>
 
                   {/* 2. Pricing Mode Toggle: Lumpsum vs Per Person */}
-                  <div className="md:col-span-4">
+                  <div className="md:col-span-3">
                     <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
                       Costing Mode
                     </label>

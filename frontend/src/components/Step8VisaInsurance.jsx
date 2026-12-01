@@ -39,24 +39,24 @@ export default function Step8VisaInsurance({ trip, onSave, onNext, onPrev }) {
     if (currency) setCostCurrencyMode(currency);
   }, [currency]);
 
-  // Default requirement structure: 1st defaults to Visa, 2nd to Insurance, 3rd+ to Requirement
+  // Default requirement structure: 1st defaults to Insurance, 2nd to Visa, 3rd+ to Requirement
   const createDefaultItem = (existingItems = []) => {
-    let defaultName = 'Visa #1';
-    let reqType = 'visa';
+    let defaultName = 'Insurance #1';
+    let reqType = 'insurance';
 
-    const hasVisa = existingItems.some(i => i.req_type === 'visa' || (i.name && i.name.toLowerCase().includes('visa')));
     const hasInsurance = existingItems.some(i => i.req_type === 'insurance' || (i.name && i.name.toLowerCase().includes('insurance')));
+    const hasVisa = existingItems.some(i => i.req_type === 'visa' || (i.name && i.name.toLowerCase().includes('visa')));
 
-    if (!hasVisa) {
-      defaultName = 'Visa #1';
-      reqType = 'visa';
-    } else if (!hasInsurance) {
+    if (!hasInsurance) {
       defaultName = 'Insurance #1';
       reqType = 'insurance';
+    } else if (!hasVisa) {
+      defaultName = 'Visa #1';
+      reqType = 'visa';
     } else {
       const nextIdx = existingItems.length + 1;
       defaultName = `Requirement #${nextIdx}`;
-      reqType = 'visa';
+      reqType = 'insurance';
     }
 
     return {
@@ -69,20 +69,9 @@ export default function Step8VisaInsurance({ trip, onSave, onNext, onPrev }) {
 
   const [requirements, setRequirements] = useState([]);
 
-  // Sync state from trip?.visas and trip?.insurances
+  // Sync state from trip?.insurances and trip?.visas (Insurance first, then Visa)
   useEffect(() => {
     const combined = [];
-
-    if (trip?.visas && trip.visas.length > 0) {
-      trip.visas.forEach((v, idx) => {
-        combined.push({
-          name: v.country || `Visa #${idx + 1}`,
-          req_type: 'visa',
-          per_person_cost: parseFloat(v.per_person_cost) || '',
-          total_applicants: parseInt(v.total_applicants) || passengerCount,
-        });
-      });
-    }
 
     if (trip?.insurances && trip.insurances.length > 0) {
       trip.insurances.forEach((i, idx) => {
@@ -91,6 +80,17 @@ export default function Step8VisaInsurance({ trip, onSave, onNext, onPrev }) {
           req_type: 'insurance',
           per_person_cost: parseFloat(i.per_person_cost) || '',
           total_applicants: parseInt(i.total_insured) || passengerCount,
+        });
+      });
+    }
+
+    if (trip?.visas && trip.visas.length > 0) {
+      trip.visas.forEach((v, idx) => {
+        combined.push({
+          name: v.country || `Visa #${idx + 1}`,
+          req_type: 'visa',
+          per_person_cost: parseFloat(v.per_person_cost) || '',
+          total_applicants: parseInt(v.total_applicants) || passengerCount,
         });
       });
     }
@@ -192,7 +192,7 @@ export default function Step8VisaInsurance({ trip, onSave, onNext, onPrev }) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="inline-block px-4 py-1.5 rounded-full bg-[#FEF3C7] text-[#92400E] font-semibold text-xs tracking-wide uppercase">
-            Step 7: Visa / Insurance
+            Step 7: Insurance / Visa
           </div>
         </div>
 
@@ -250,7 +250,7 @@ export default function Step8VisaInsurance({ trip, onSave, onNext, onPrev }) {
           <div className="relative text-center py-8 px-4 border border-dashed border-slate-200 rounded-2xl bg-white/60 text-slate-500 text-xs font-medium flex flex-col items-center justify-center space-y-3">
             <div className="flex items-center space-x-2 text-slate-500">
               <ShieldCheck className="w-4 h-4 text-slate-400 shrink-0" />
-              <span>No visa or insurance requirements added yet.</span>
+              <span>No insurance or visa requirements added yet.</span>
             </div>
             <button
               type="button"
@@ -412,7 +412,7 @@ export default function Step8VisaInsurance({ trip, onSave, onNext, onPrev }) {
         <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
           <h4 className="font-bold text-slate-900 text-sm tracking-tight uppercase flex items-center space-x-2">
             <span className="w-2 h-2 rounded-full bg-amber-500"></span>
-            <span>Visa / Insurance Cost Calculation Summary Table</span>
+            <span>Insurance / Visa Cost Calculation Summary Table</span>
           </h4>
         </div>
 
@@ -465,7 +465,7 @@ export default function Step8VisaInsurance({ trip, onSave, onNext, onPrev }) {
               <tfoot>
                 <tr className="border-t-2 border-slate-200 font-black text-slate-900 bg-slate-50/80">
                   <td colSpan="2" className="py-3 px-3 uppercase tracking-wider text-xs">
-                    Grand Total Visa / Insurance Cost
+                    Grand Total Insurance / Visa Cost
                   </td>
                   <td className="py-3 px-3 text-right text-xs text-slate-500 font-medium">
                     {requirements.length} Requirements

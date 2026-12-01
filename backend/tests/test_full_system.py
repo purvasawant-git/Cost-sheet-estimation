@@ -342,7 +342,7 @@ def test_domestic_dmc_commercial_and_approval_lock():
         )
         assert r_p.status_code == 200
 
-        # DMC Accommodation: 24 total pax - 1 FOC = 23 paying @ 5,000 = 115,000
+        # DMC Accommodation with Type 1 / Type 2 categories (unconstrained count)
         r_a = client.put(
             f"/api/v1/trips/{trip_id}/accommodations",
             headers=op_headers,
@@ -353,10 +353,15 @@ def test_domestic_dmc_commercial_and_approval_lock():
                     "cost_per_room_night": 5000.0,
                     "total_room_cost": 115000.0,
                     "student_room_type": "DMC Per Person",
+                    "category_details": [
+                        {"type": "Type 1", "fare": 5000.0, "count": 20, "raw_fare": 5000.0, "currency_mode": "INR"},
+                        {"type": "Type 2", "fare": 5000.0, "count": 3, "raw_fare": 5000.0, "currency_mode": "INR"},
+                    ],
                 }
             ],
         )
         assert r_a.status_code == 200
+        assert len(r_a.json()["accommodations"][0]["category_details"]) == 2
 
         # Even if TCS 5% requested, Domestic enforces 0% TCS
         r_cs = client.put(

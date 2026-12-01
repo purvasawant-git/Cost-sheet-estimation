@@ -589,7 +589,7 @@ export default function Step7Activities({ trip, onSave, onNext, onPrev }) {
           disabled={isSubmitting}
           className="flex items-center space-x-2 px-6 py-2.5 rounded-2xl bg-[#FACC15] hover:bg-[#EAB308] text-[#854D0E] font-bold text-sm shadow-sm transition-all cursor-pointer"
         >
-          <span>{isSubmitting ? 'Saving...' : 'Save & Proceed to Visa / Insurance'}</span>
+          <span>{isSubmitting ? 'Saving...' : 'Save & Proceed to Insurance / Visa'}</span>
           <ArrowRight className="w-4 h-4" />
         </button>
       </div>

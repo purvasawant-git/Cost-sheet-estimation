@@ -114,6 +114,7 @@ class TripAccommodationSchema(BaseModel):
     triple_room_cost: Decimal = Decimal("0.0")
     meal_included: Optional[bool] = False
     total_room_cost: Decimal = Decimal("0.0")
+    category_details: Optional[Any] = None
 
     class Config:
         from_attributes = True

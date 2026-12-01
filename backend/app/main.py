@@ -75,6 +75,7 @@ def auto_migrate_sqlite():
                     ("double_room_cost", "NUMERIC(14, 2)", "0.0"),
                     ("triple_room_cost", "NUMERIC(14, 2)", "0.0"),
                     ("meal_included", "BOOLEAN", "0"),
+                    ("category_details", "TEXT", "NULL"),
                 ]:
                     if col not in a_col_names:
                         conn.execute(text(f"ALTER TABLE trip_accommodations ADD COLUMN {col} {ctype} DEFAULT {cdef}"))

@@ -567,15 +567,26 @@ def export_trip_to_excel(trip: Trip) -> io.BytesIO:
         hotel_name = acc.hotel_name or "Hotel"
         is_dmc_hotel = is_dmc_trip or (acc.student_room_type and "dmc" in acc.student_room_type.lower())
         if is_dmc_hotel:
-            # DMC Mode: strictly per person across paying pax (FOC waived)
-            payable_pax = max(0, total_pax_count - foc_c) if total_pax_count > 0 else 1
-            rate_per_pax = float(acc.cost_per_room_night or 0.0)
-            if rate_per_pax == 0.0 and float(acc.total_room_cost or 0.0) > 0:
-                rate_per_pax = float(acc.total_room_cost or 0.0) / payable_pax if payable_pax > 0 else 0.0
-            foc_note = f" · {foc_c} FOC Free" if foc_c > 0 else ""
-            desc = f"{hotel_name}{foc_note} (Per Head)"
-            qty = payable_pax
-            rate = rate_per_pax
+            cat_rows = getattr(acc, "category_details", None)
+            if isinstance(cat_rows, list) and len(cat_rows) > 0:
+                for idx_c, r in enumerate(cat_rows):
+                    r_type = r.get("type") or f"Type {idx_c + 1}"
+                    r_fare = float(r.get("fare") or 0.0)
+                    r_count = int(r.get("count") or 0)
+                    foc_note = f" · {foc_c} FOC Free" if (foc_c > 0 and idx_c == 0) else ""
+                    desc = f"{hotel_name} — {r_type}{foc_note} (Per Head)"
+                    accom_data.append((desc, r_count, r_fare))
+            else:
+                # DMC Mode legacy fallback: strictly per person across paying pax (FOC waived)
+                payable_pax = max(0, total_pax_count - foc_c) if total_pax_count > 0 else 1
+                rate_per_pax = float(acc.cost_per_room_night or 0.0)
+                if rate_per_pax == 0.0 and float(acc.total_room_cost or 0.0) > 0:
+                    rate_per_pax = float(acc.total_room_cost or 0.0) / payable_pax if payable_pax > 0 else 0.0
+                foc_note = f" · {foc_c} FOC Free" if foc_c > 0 else ""
+                desc = f"{hotel_name}{foc_note} (Per Head)"
+                qty = payable_pax
+                rate = rate_per_pax
+                accom_data.append((desc, qty, rate))
         else:
             plan = acc.student_room_type or "Double"
             nights = acc.nights or 1
@@ -586,7 +597,7 @@ def export_trip_to_excel(trip: Trip) -> io.BytesIO:
             desc = f"{hotel_name} — {plan} Plan{city_str} · {nights} Nights{date_info}{foc_note}"
             qty = nights
             rate = float(acc.total_room_cost or 0.0) / float(nights) if nights > 0 else float(acc.total_room_cost or 0.0)
-        accom_data.append((desc, qty, rate))
+            accom_data.append((desc, qty, rate))
     write_cost_category("ACCOMMODATION COSTS", "accommodation", accom_data)
 
     # 3. Meals (Lump sum = 1 meal rate × meals_count)

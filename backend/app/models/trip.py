@@ -128,6 +128,7 @@ class TripAccommodation(Base):
     triple_room_cost = Column(Numeric(14, 2), default=0.0)
     meal_included = Column(Boolean, default=False)
     total_room_cost = Column(Numeric(14, 2), default=0.0)
+    category_details = Column(JSON, nullable=True)
 
     trip = relationship("Trip", back_populates="accommodations")
 

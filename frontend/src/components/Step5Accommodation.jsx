@@ -46,6 +46,75 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
   const [costCurrencyMode, setCostCurrencyMode] = useState(currency);
   const activeSymbol = costCurrencyMode === 'INR' ? '₹' : currencySymbol;
 
+  const defaultDmcPayable = Math.max(0, rosterTotalPax - focCount);
+
+  const normalizeDmcHotel = (acc) => {
+    const rawList = Array.isArray(acc.category_details) && acc.category_details.length > 0
+      ? acc.category_details
+      : null;
+
+    if (rawList) {
+      const cardCurr = acc.currency_mode || rawList[0]?.currency_mode || currency || 'INR';
+      const rows = rawList.map((r, rIdx) => {
+        let displayedFare = '';
+        if (cardCurr === 'INR' && currency !== 'INR') {
+          if (r.raw_fare !== undefined && r.raw_fare !== '' && r.raw_fare !== null && r.currency_mode === 'INR') {
+            displayedFare = r.raw_fare;
+          } else if (r.fare !== undefined && r.fare !== '' && r.fare !== null && parseFloat(r.fare) !== 0) {
+            let f = (parseFloat(r.fare) * exchangeRate).toFixed(2);
+            if (f.endsWith('.00')) f = f.slice(0, -3);
+            displayedFare = f;
+          }
+        } else {
+          if (r.raw_fare !== undefined && r.raw_fare !== '' && r.raw_fare !== null && r.currency_mode === currency) {
+            displayedFare = r.raw_fare;
+          } else if (r.fare !== undefined && r.fare !== '' && r.fare !== null && parseFloat(r.fare) !== 0) {
+            displayedFare = parseFloat(r.fare) || '';
+          }
+        }
+        return {
+          type: r.type || `Type ${rIdx + 1}`,
+          fare: displayedFare,
+          raw_fare: displayedFare,
+          count: r.count !== undefined && r.count !== null ? r.count : defaultDmcPayable,
+          currency_mode: cardCurr,
+        };
+      });
+      const baseTotal = rawList.reduce((sum, r) => sum + (parseFloat(r.fare) || 0) * (parseInt(r.count) || 0), 0);
+      return {
+        ...acc,
+        currency_mode: cardCurr,
+        category_details: rows,
+        total_room_cost: acc.total_room_cost !== undefined ? acc.total_room_cost : baseTotal,
+      };
+    }
+
+    const legacyRate = parseFloat(acc.cost_per_room_night) || 0;
+    const cardCurr = acc.currency_mode || currency || 'INR';
+    let disp = '';
+    if (legacyRate > 0) {
+      if (cardCurr === 'INR' && currency !== 'INR') {
+        disp = (legacyRate * exchangeRate).toFixed(2);
+        if (disp.endsWith('.00')) disp = disp.slice(0, -3);
+      } else {
+        disp = legacyRate;
+      }
+    }
+    return {
+      ...acc,
+      currency_mode: cardCurr,
+      category_details: [
+        {
+          type: 'Type 1',
+          fare: disp,
+          raw_fare: disp,
+          count: acc.pax_count !== undefined && acc.pax_count !== '' ? acc.pax_count : defaultDmcPayable,
+          currency_mode: cardCurr,
+        }
+      ],
+    };
+  };
+
   // Sync currency mode if trip currency changes
   useEffect(() => {
     if (currency) {
@@ -57,10 +126,33 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
     }
   }, [currency]);
 
+  const convertDmcRowsCurrency = (rows, newCurr, oldCurr) => {
+    if (!Array.isArray(rows) || newCurr === oldCurr) return rows;
+    return rows.map(r => {
+      if (r.fare === undefined || r.fare === null || r.fare === '') {
+        return { ...r, currency_mode: newCurr };
+      }
+      const num = parseFloat(r.fare) || 0;
+      let converted = r.fare;
+      if (newCurr === 'INR' && currency !== 'INR') {
+        converted = (num * exchangeRate).toFixed(2);
+        if (converted.endsWith('.00')) converted = converted.slice(0, -3);
+      } else if (oldCurr === 'INR' && currency !== 'INR') {
+        converted = (num / exchangeRate).toFixed(2);
+        if (converted.endsWith('.00')) converted = converted.slice(0, -3);
+      }
+      return { ...r, fare: converted, raw_fare: converted, currency_mode: newCurr };
+    });
+  };
+
   const handleGlobalCurrencyChange = (newMode) => {
     setCostCurrencyMode(newMode);
     setAccommodations(prev => prev.map(item => {
+      const oldCurr = item.currency_mode || costCurrencyMode;
       const copy = { ...item, currency_mode: newMode };
+      if (isDmc && Array.isArray(copy.category_details)) {
+        copy.category_details = convertDmcRowsCurrency(copy.category_details, newMode, oldCurr);
+      }
       if (newMode === 'INR' && currency !== 'INR') {
         if (copy.single_room_cost) copy._inr_single_room_cost = (parseFloat(copy.single_room_cost) * exchangeRate).toFixed(2);
         if (copy.double_room_cost) copy._inr_double_room_cost = (parseFloat(copy.double_room_cost) * exchangeRate).toFixed(2);
@@ -75,7 +167,11 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
     setAccommodations(prev => {
       return prev.map((item, i) => {
         if (i !== index) return item;
+        const oldCurr = item.currency_mode || costCurrencyMode;
         const copy = { ...item, currency_mode: newCurrency };
+        if (isDmc && Array.isArray(copy.category_details)) {
+          copy.category_details = convertDmcRowsCurrency(copy.category_details, newCurrency, oldCurr);
+        }
         if (newCurrency === 'INR' && currency !== 'INR') {
           if (copy.single_room_cost) copy._inr_single_room_cost = (parseFloat(copy.single_room_cost) * exchangeRate).toFixed(2);
           if (copy.double_room_cost) copy._inr_double_room_cost = (parseFloat(copy.double_room_cost) * exchangeRate).toFixed(2);
@@ -110,7 +206,7 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
   // Sync state when trip prop changes
   useEffect(() => {
     if (trip?.accommodations && trip.accommodations.length > 0) {
-      setAccommodations(trip.accommodations);
+      setAccommodations(isDmc ? trip.accommodations.map(normalizeDmcHotel) : trip.accommodations);
     }
     runRoomAllocationPreview();
   }, [trip]);
@@ -142,6 +238,7 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
       nights: newHotelNights,
       check_in: checkIn,
       check_out: checkOut,
+      currency_mode: costCurrencyMode || currency || 'INR',
       student_room_type: isDmc ? 'DMC Per Person' : (trip?.participants?.student_room_type || 'Triple'),
       single_rooms_count: isDmc ? 0 : (roomCalc?.totals?.single || 0),
       double_rooms_count: isDmc ? 0 : (roomCalc?.totals?.double || 0),
@@ -153,6 +250,9 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
       meal_included: false,
       cost_per_room_night: 0,
       total_room_cost: 0,
+      category_details: isDmc
+        ? [{ type: 'Type 1', fare: '', raw_fare: '', count: defaultDmcPayable, currency_mode: costCurrencyMode || currency || 'INR' }]
+        : null,
     };
 
     setAccommodations(prev => [...prev, newHotel]);
@@ -256,53 +356,81 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
     return formatCostValue(acc[costField]);
   };
 
-  // DMC Accommodation Helpers (FOC pax cost waived)
-  const updateAccDmc = (index, field, value) => {
-    setAccommodations(prev => {
-      return prev.map((item, i) => {
-        if (i !== index) return item;
-        const copy = { ...item, [field]: value };
-        const pax = parseInt(copy.pax_count !== undefined ? copy.pax_count : rosterTotalPax) || 0;
-        const payablePax = Math.max(0, pax - focCount);
-        const rate = parseFloat(copy.cost_per_room_night) || 0;
-        copy.total_room_cost = (payablePax * rate).toFixed(2);
-        return copy;
-      });
-    });
-  };
-
-  const updateAccDmcRate = (index, rawVal) => {
-    setAccommodations(prev => {
-      return prev.map((item, i) => {
-        if (i !== index) return item;
-        const copy = { ...item };
-        const cardCurrency = copy.currency_mode || costCurrencyMode;
-        const inrField = '_inr_rate';
-        if (cardCurrency === 'INR' && currency !== 'INR') {
-          copy[inrField] = rawVal;
-          const num = parseFloat(rawVal) || 0;
-          copy.cost_per_room_night = rawVal !== '' ? (num / exchangeRate) : 0;
-        } else {
-          copy.cost_per_room_night = rawVal !== '' ? (parseFloat(rawVal) || 0) : 0;
-          copy[inrField] = rawVal !== '' ? (parseFloat(rawVal) * exchangeRate).toFixed(2) : '';
-        }
-        const pax = parseInt(copy.pax_count !== undefined ? copy.pax_count : rosterTotalPax) || 0;
-        const payablePax = Math.max(0, pax - focCount);
-        const rate = parseFloat(copy.cost_per_room_night) || 0;
-        copy.total_room_cost = (payablePax * rate).toFixed(2);
-        return copy;
-      });
-    });
-  };
-
-  const getDisplayDmcRate = (acc) => {
-    const cardCurrency = acc.currency_mode || costCurrencyMode;
-    if (cardCurrency === 'INR' && currency !== 'INR') {
-      if (acc._inr_rate !== undefined) return acc._inr_rate;
-      const baseVal = parseFloat(acc.cost_per_room_night) || 0;
-      return baseVal > 0 ? (baseVal * exchangeRate).toFixed(2) : '';
+  // DMC Multi-Category Helpers (Unconstrained count, Type 1 / Type 2 like Flights)
+  const getDmcCategoryRows = (acc) => {
+    if (Array.isArray(acc.category_details) && acc.category_details.length > 0) {
+      return acc.category_details;
     }
-    return formatCostValue(acc.cost_per_room_night);
+    return [
+      {
+        type: 'Type 1',
+        fare: acc.cost_per_room_night && parseFloat(acc.cost_per_room_night) !== 0 ? acc.cost_per_room_night : '',
+        raw_fare: acc.cost_per_room_night && parseFloat(acc.cost_per_room_night) !== 0 ? acc.cost_per_room_night : '',
+        count: acc.pax_count !== undefined && acc.pax_count !== '' ? acc.pax_count : defaultDmcPayable,
+        currency_mode: acc.currency_mode || costCurrencyMode || 'INR',
+      }
+    ];
+  };
+
+  const computeDmcHotelTotals = (hotel) => {
+    const rows = getDmcCategoryRows(hotel);
+    const cardCurr = hotel.currency_mode || costCurrencyMode;
+    const isCardInr = cardCurr === 'INR' && currency !== 'INR';
+    let rawTotal = 0;
+    let totalPax = 0;
+    rows.forEach(r => {
+      const f = parseFloat(r.fare) || 0;
+      const c = parseInt(r.count) || 0;
+      rawTotal += f * c;
+      totalPax += c;
+    });
+    const baseTotal = isCardInr ? (rawTotal / exchangeRate) : rawTotal;
+    return { rawTotal, baseTotal, totalPax };
+  };
+
+  const addDmcTypeRow = (accIdx) => {
+    setAccommodations(prev => prev.map((item, i) => {
+      if (i !== accIdx) return item;
+      const rows = [...getDmcCategoryRows(item)];
+      const nextNum = rows.length + 1;
+      rows.push({
+        type: `Type ${nextNum}`,
+        fare: '',
+        raw_fare: '',
+        count: '',
+        currency_mode: item.currency_mode || costCurrencyMode || 'INR',
+      });
+      return { ...item, category_details: rows };
+    }));
+  };
+
+  const removeDmcTypeRow = (accIdx, rowIdx) => {
+    setAccommodations(prev => prev.map((item, i) => {
+      if (i !== accIdx) return item;
+      let rows = getDmcCategoryRows(item).filter((_, rI) => rI !== rowIdx);
+      if (rows.length === 0) {
+        rows = [{ type: 'Type 1', fare: '', raw_fare: '', count: '', currency_mode: item.currency_mode || costCurrencyMode || 'INR' }];
+      }
+      const updated = { ...item, category_details: rows };
+      updated.total_room_cost = computeDmcHotelTotals(updated).baseTotal.toFixed(2);
+      return updated;
+    }));
+  };
+
+  const updateDmcCategoryRow = (accIdx, rowIdx, field, val) => {
+    setAccommodations(prev => prev.map((item, i) => {
+      if (i !== accIdx) return item;
+      const rows = getDmcCategoryRows(item).map(r => ({ ...r }));
+      if (!rows[rowIdx]) return item;
+      rows[rowIdx][field] = val;
+      if (field === 'fare') {
+        rows[rowIdx].raw_fare = val;
+        rows[rowIdx].currency_mode = item.currency_mode || costCurrencyMode || 'INR';
+      }
+      const updated = { ...item, category_details: rows };
+      updated.total_room_cost = computeDmcHotelTotals(updated).baseTotal.toFixed(2);
+      return updated;
+    }));
   };
 
   const removeAcc = (index) => {
@@ -339,20 +467,24 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
             nights: Math.max(1, trip?.duration_nights || 1),
             check_in: trip?.basic_info?.travel_start_date || '',
             check_out: trip?.basic_info?.travel_end_date || '',
-            student_room_type: trip?.participants?.student_room_type || 'Triple',
-            single_rooms_count: finalTotals?.single || 0,
-            double_rooms_count: finalTotals?.double || 0,
-            triple_rooms_count: finalTotals?.triple || 0,
+            currency_mode: costCurrencyMode || currency || 'INR',
+            student_room_type: isDmc ? 'DMC Per Person' : (trip?.participants?.student_room_type || 'Triple'),
+            single_rooms_count: isDmc ? 0 : (finalTotals?.single || 0),
+            double_rooms_count: isDmc ? 0 : (finalTotals?.double || 0),
+            triple_rooms_count: isDmc ? 0 : (finalTotals?.triple || 0),
             single_room_cost: 0,
             double_room_cost: 0,
             triple_room_cost: 0,
             meal_included: false,
             cost_per_room_night: 0,
             total_room_cost: 0,
+            category_details: isDmc
+              ? [{ type: 'Type 1', fare: '', raw_fare: '', count: defaultDmcPayable, currency_mode: costCurrencyMode || currency || 'INR' }]
+              : null,
           }];
         }
         return prev.map(acc => {
-          if (!acc.single_rooms_count && !acc.double_rooms_count && !acc.triple_rooms_count && finalTotals) {
+          if (!isDmc && !acc.single_rooms_count && !acc.double_rooms_count && !acc.triple_rooms_count && finalTotals) {
             return {
               ...acc,
               single_rooms_count: finalTotals.single || 0,
@@ -370,7 +502,12 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
     }
   };
 
-  const totalCost = accommodations.reduce((sum, a) => sum + (parseFloat(a.total_room_cost) || 0), 0);
+  const totalCost = accommodations.reduce((sum, a) => {
+    if (isDmc) {
+      return sum + computeDmcHotelTotals(a).baseTotal;
+    }
+    return sum + (parseFloat(a.total_room_cost) || 0);
+  }, 0);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -380,12 +517,49 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
     try {
       const cleanAccommodations = accommodations.map(acc => {
         const copy = { ...acc };
+        const cardCurr = copy.currency_mode || costCurrencyMode || 'INR';
+        const isCardInr = cardCurr === 'INR' && currency !== 'INR';
         delete copy._inr_single_room_cost;
         delete copy._inr_double_room_cost;
         delete copy._inr_triple_room_cost;
         delete copy._inr_rate;
         delete copy.currency_mode;
         delete copy.pax_count;
+
+        if (isDmc) {
+          const rows = getDmcCategoryRows(acc).map((r, rIdx) => {
+            const rawFare = parseFloat(r.fare) || 0;
+            const count = Math.max(0, parseInt(r.count) || 0);
+            const fareInBase = isCardInr ? (rawFare / exchangeRate) : rawFare;
+            return {
+              type: (r.type || `Type ${rIdx + 1}`).trim() || `Type ${rIdx + 1}`,
+              fare: fareInBase,
+              count: count,
+              raw_fare: rawFare,
+              currency_mode: cardCurr,
+            };
+          });
+          const dmcTotalBase = rows.reduce((s, r) => s + r.fare * r.count, 0);
+          const dmcTotalPax = rows.reduce((s, r) => s + r.count, 0);
+          return {
+            ...copy,
+            hotel_name: (copy.hotel_name || 'Hotel').trim() || 'Hotel',
+            nights: Math.max(0, parseInt(copy.nights) || 0),
+            student_room_type: 'DMC Per Person',
+            single_rooms_count: 0,
+            double_rooms_count: 0,
+            triple_rooms_count: 0,
+            quad_rooms_count: 0,
+            single_room_cost: 0,
+            double_room_cost: 0,
+            triple_room_cost: 0,
+            cost_per_room_night: dmcTotalPax > 0 ? (dmcTotalBase / dmcTotalPax) : (rows[0]?.fare || 0),
+            total_room_cost: dmcTotalBase,
+            meal_included: Boolean(copy.meal_included),
+            category_details: rows,
+          };
+        }
+
         return {
           ...copy,
           hotel_name: (copy.hotel_name || 'Hotel').trim() || 'Hotel',
@@ -400,6 +574,7 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
           triple_room_cost: parseFloat(copy.triple_room_cost) || 0,
           total_room_cost: parseFloat(copy.total_room_cost) || 0,
           meal_included: Boolean(copy.meal_included),
+          category_details: null,
         };
       });
       if (onSave) await onSave(cleanAccommodations);
@@ -721,94 +896,132 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
 
                 {/* Individual Room Costs & Room Counts: Single, Double, Triple (OR DMC Layout) */}
                 {isDmc ? (
-                  /* DMC Hotel Card: Hotel name, Pax count, Amount per pax */
-                  <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs space-y-3">
-                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
-                      
-                      {/* 1. Pax Count */}
-                      <div className="sm:col-span-4">
-                        <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
-                          Pax Count {focCount > 0 ? `(${Math.max(0, (parseInt(acc.pax_count !== undefined && acc.pax_count !== '' ? acc.pax_count : rosterTotalPax) || 0) - focCount)} Paying · ${focCount} Free)` : '(All Passengers)'}
-                        </label>
-                        <div className="relative">
-                          <input
-                            type="number"
-                            min="1"
-                            placeholder="00.00"
-                            value={acc.pax_count !== undefined && acc.pax_count !== '' ? acc.pax_count : rosterTotalPax}
-                            onChange={(e) => updateAccDmc(idx, 'pax_count', e.target.value === '' ? '' : Math.max(1, parseInt(e.target.value) || 1))}
-                            className="w-full px-3 py-2 rounded-2xl border border-slate-200 text-sm font-bold text-slate-800 bg-white placeholder:text-slate-300 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
-                          />
-                          <span className="absolute right-3 top-2.5 text-xs font-semibold text-slate-400 select-none">
-                            Pax
-                          </span>
+                  /* DMC Hotel Card: Flight-style Type 1 / Type 2 category rows with unconstrained count */
+                  (() => {
+                    const dmcRows = getDmcCategoryRows(acc);
+                    const { rawTotal, baseTotal, totalPax: dmcCardPax } = computeDmcHotelTotals(acc);
+                    return (
+                      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs space-y-3">
+                        {/* Column Headers */}
+                        <div className="grid grid-cols-12 text-[11px] font-semibold text-slate-400 px-1 gap-3 uppercase tracking-wider">
+                          <div className="col-span-3">Category / Type</div>
+                          <div className="col-span-4">Cost per head ({cardActiveSymbol})</div>
+                          <div className="col-span-3">Passenger Count</div>
+                          <div className="col-span-2 text-right">Total</div>
                         </div>
-                      </div>
 
-                      {/* 2. Amount Per Pax */}
-                      <div className="sm:col-span-4">
-                        <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
-                          Amount Per Pax ({cardActiveSymbol})
-                        </label>
-                        <div className="relative">
-                          <span className="absolute left-3 top-2.5 text-slate-400 font-medium text-xs select-none">
-                            {cardActiveSymbol}
-                          </span>
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            placeholder="00.00"
-                            value={getDisplayDmcRate(acc)}
-                            onChange={(e) => updateAccDmcRate(idx, e.target.value)}
-                            className="w-full pl-7 pr-3 py-2 rounded-2xl border border-slate-200 text-sm font-bold text-slate-800 bg-white placeholder:text-slate-300 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
-                          />
+                        <div className="space-y-2.5">
+                          {dmcRows.map((row, rIdx) => {
+                            const rawFare = parseFloat(row.fare) || 0;
+                            const countNum = row.count !== '' && row.count !== undefined ? (parseInt(row.count) || 0) : 0;
+                            const rowTotal = rawFare * countNum;
+
+                            return (
+                              <div key={rIdx} className="grid grid-cols-12 gap-3 items-center">
+                                {/* Category / Type */}
+                                <div className="col-span-3 flex items-center space-x-1">
+                                  <input
+                                    type="text"
+                                    value={row.type !== undefined ? row.type : ''}
+                                    onChange={(e) => updateDmcCategoryRow(idx, rIdx, 'type', e.target.value)}
+                                    placeholder={`Type ${rIdx + 1}`}
+                                    className="w-full font-semibold text-slate-800 text-sm bg-transparent border-b border-slate-300 hover:border-slate-400 focus:border-amber-500 focus:outline-none pb-1 transition-colors cursor-text"
+                                  />
+                                  {dmcRows.length > 1 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => removeDmcTypeRow(idx, rIdx)}
+                                      className="text-slate-300 hover:text-red-500 text-xs transition-colors p-1 shrink-0 cursor-pointer"
+                                      title="Remove this category"
+                                    >
+                                      ✕
+                                    </button>
+                                  )}
+                                </div>
+
+                                {/* Cost per head in Card Currency */}
+                                <div className="col-span-4">
+                                  <div className="relative">
+                                    <span className="absolute left-3 top-2.5 text-slate-400 font-bold text-xs select-none">
+                                      {cardActiveSymbol}
+                                    </span>
+                                    <input
+                                      type="number"
+                                      step="0.01"
+                                      min="0"
+                                      placeholder="00.00"
+                                      value={row.fare !== undefined && row.fare !== null ? row.fare : ''}
+                                      onChange={(e) => updateDmcCategoryRow(idx, rIdx, 'fare', e.target.value)}
+                                      className="w-full pl-7 pr-3 py-2 rounded-2xl border border-slate-200 text-sm font-bold text-slate-800 bg-white placeholder:text-slate-300 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
+                                    />
+                                  </div>
+                                  {currency !== 'INR' && rawFare > 0 && (
+                                    <div className="text-[10px] text-slate-400 font-medium pl-1 mt-0.5">
+                                      {isCardInr
+                                        ? `≈ ${currencySymbol} ${(rawFare / exchangeRate).toFixed(2)}`
+                                        : `≈ ₹ ${(rawFare * exchangeRate).toFixed(2)}`}
+                                    </div>
+                                  )}
+                                </div>
+
+                                {/* Unconstrained Passenger Count */}
+                                <div className="col-span-3">
+                                  <div className="relative">
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      placeholder="00.00"
+                                      value={row.count !== undefined && row.count !== null && row.count !== '' ? row.count : ''}
+                                      onChange={(e) => updateDmcCategoryRow(idx, rIdx, 'count', e.target.value === '' ? '' : Math.max(0, parseInt(e.target.value) || 0))}
+                                      className="w-full pl-3 pr-14 py-2 rounded-2xl border border-slate-200 text-sm font-bold text-slate-800 bg-white placeholder:text-slate-300 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
+                                    />
+                                    <span className="absolute right-3 top-2.5 text-slate-400 text-xs font-semibold select-none">
+                                      Count
+                                    </span>
+                                  </div>
+                                </div>
+
+                                {/* Row Subtotal */}
+                                <div className="col-span-2 text-right">
+                                  <div className="font-black text-slate-900 text-base">
+                                    {cardActiveSymbol}{rowTotal.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
+                                  </div>
+                                  {currency !== 'INR' && rowTotal > 0 && (
+                                    <div className="text-[10px] text-slate-400 font-normal">
+                                      {isCardInr
+                                        ? `≈ ${currencySymbol} ${(rowTotal / exchangeRate).toFixed(2)}`
+                                        : `≈ ₹ ${(rowTotal * exchangeRate).toFixed(2)}`}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
-                        {currency !== 'INR' && (
-                          <div className="text-[10px] text-slate-400 font-medium mt-1">
-                            {cardCurrency === 'INR' ? (
-                              parseFloat(acc._inr_rate || 0) > 0 ? (
-                                `≈ ${currencySymbol}${(parseFloat(acc.cost_per_room_night) || 0).toFixed(2)}`
-                              ) : null
-                            ) : (
-                              parseFloat(acc.cost_per_room_night || 0) > 0 ? (
-                                `≈ ₹${(parseFloat(acc.cost_per_room_night) * exchangeRate).toFixed(2)}`
-                              ) : null
+
+                        {/* Add Type & Hotel Total Footer */}
+                        <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100">
+                          <button
+                            type="button"
+                            onClick={() => addDmcTypeRow(idx)}
+                            className="inline-flex items-center space-x-1.5 px-4 py-1.5 rounded-full bg-[#FEF9C3] hover:bg-[#FEF08A] text-[#854D0E] font-bold text-xs border border-[#FDE68A] transition-all cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Add Type to {acc.hotel_name || `Hotel #${idx + 1}`}</span>
+                          </button>
+
+                          <div className="text-right text-xs font-bold text-amber-900 bg-amber-50/70 px-3 py-1.5 rounded-xl border border-amber-200/70">
+                            <span>{dmcCardPax} Pax · Total: {cardActiveSymbol}{rawTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                            {currency !== 'INR' && (
+                              <span className="ml-1.5 text-[11px] font-medium text-amber-700/80">
+                                ({isCardInr ? `≈ ${currencySymbol}${baseTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : `≈ ₹${(baseTotal * exchangeRate).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`})
+                              </span>
                             )}
                           </div>
-                        )}
-                      </div>
-
-                      {/* 3. Total Hotel Cost */}
-                      <div className="sm:col-span-4 text-right flex flex-col items-end justify-center">
-                        <span className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
-                          Total Hotel Cost
-                        </span>
-                        <div className="font-black text-slate-900 text-base sm:text-lg whitespace-nowrap">
-                          {cardActiveSymbol}{(cardCurrency === 'INR' && currency !== 'INR' ? (parseFloat(acc.total_room_cost || 0) * exchangeRate) : (parseFloat(acc.total_room_cost || 0))).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </div>
-                        {currency !== 'INR' && (
-                          <div className="text-[10px] text-slate-400 font-normal whitespace-nowrap">
-                            {cardCurrency === 'INR'
-                              ? `${currencySymbol}${parseFloat(acc.total_room_cost || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                              : `₹${(parseFloat(acc.total_room_cost || 0) * exchangeRate).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-                          </div>
-                        )}
                       </div>
-
-                    </div>
-
-                    {/* Formula Note */}
-                    <div className="bg-amber-50/50 px-3.5 py-1.5 rounded-xl text-xs text-amber-900 font-medium flex items-center justify-between border border-amber-100">
-                      <span>
-                        <strong className="font-bold">DMC Formula:</strong> {Math.max(0, (parseInt(acc.pax_count !== undefined && acc.pax_count !== '' ? acc.pax_count : rosterTotalPax) || 0) - focCount)} Paying Pax {focCount > 0 ? `(${focCount} FOC waived) ` : ''}× {cardActiveSymbol}{(cardCurrency === 'INR' && currency !== 'INR' ? (parseFloat(acc.cost_per_room_night || 0) * exchangeRate) : (parseFloat(acc.cost_per_room_night) || 0)).toFixed(2)}/Pax = {cardActiveSymbol}{(cardCurrency === 'INR' && currency !== 'INR' ? (parseFloat(acc.total_room_cost || 0) * exchangeRate) : (parseFloat(acc.total_room_cost || 0))).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </span>
-                      <span className="text-[11px] font-bold text-amber-800 uppercase tracking-wide">
-                        {focCount > 0 ? `${focCount} Pax Cost Waived` : 'All Passengers Covered'}
-                      </span>
-                    </div>
-
-                  </div>
+                    );
+                  })()
                 ) : (
                 <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-2xs">
                   <div className="grid grid-cols-12 text-xs font-semibold text-slate-400 px-4 py-2 border-b border-slate-100 bg-slate-50/50">
@@ -1110,31 +1323,36 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium">
                 {isDmc ? (
-                  accommodations.map((acc, hIdx) => {
+                  accommodations.flatMap((acc, hIdx) => {
                     const hotelName = acc.hotel_name || `Hotel #${hIdx + 1}`;
-                    const pax = parseInt(acc.pax_count !== undefined && acc.pax_count !== '' ? acc.pax_count : rosterTotalPax) || 0;
-                    const payablePax = Math.max(0, pax - focCount);
-                    const rate = parseFloat(acc.cost_per_room_night) || 0;
-                    const subtotal = payablePax * rate;
-                    const pct = totalCost > 0 ? ((subtotal / totalCost) * 100).toFixed(1) : '0.0';
-                    const displayRate = costCurrencyMode === 'INR' && currency !== 'INR' ? rate * exchangeRate : rate;
-                    const displaySubtotal = costCurrencyMode === 'INR' && currency !== 'INR' ? subtotal * exchangeRate : subtotal;
+                    const hotelCardCurr = acc.currency_mode || costCurrencyMode;
+                    const hotelIsInr = hotelCardCurr === 'INR' && currency !== 'INR';
+                    const rows = getDmcCategoryRows(acc);
+                    return rows.map((row, rIdx) => {
+                      const rawFare = parseFloat(row.fare) || 0;
+                      const cnt = parseInt(row.count) || 0;
+                      const baseRate = hotelIsInr ? (rawFare / exchangeRate) : rawFare;
+                      const baseSubtotal = baseRate * cnt;
+                      const pct = totalCost > 0 ? ((baseSubtotal / totalCost) * 100).toFixed(1) : '0.0';
+                      const displayRate = costCurrencyMode === 'INR' && currency !== 'INR' ? baseRate * exchangeRate : baseRate;
+                      const displaySubtotal = costCurrencyMode === 'INR' && currency !== 'INR' ? baseSubtotal * exchangeRate : baseSubtotal;
 
-                    return (
-                      <tr key={`dmc-${hIdx}`} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="py-2.5 px-3 font-bold text-slate-900">{hotelName}</td>
-                        <td className="py-2.5 px-3 font-semibold text-slate-700">DMC Package ({pax} Pax{focCount > 0 ? ` · ${focCount} FOC` : ''})</td>
-                        <td className="py-2.5 px-3 text-center font-bold text-slate-800">{payablePax} Payable Pax</td>
-                        <td className="py-2.5 px-3 text-center font-semibold text-amber-800">{acc.nights || 1} Nights</td>
-                        <td className="py-2.5 px-3 text-right font-bold text-slate-800">
-                          {activeSymbol}{displayRate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-black text-slate-900">
-                          {activeSymbol}{displaySubtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </td>
-                        <td className="py-2.5 px-3 text-right text-slate-500 font-semibold">{pct}%</td>
-                      </tr>
-                    );
+                      return (
+                        <tr key={`dmc-${hIdx}-${rIdx}`} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="py-2.5 px-3 font-bold text-slate-900">{hotelName}</td>
+                          <td className="py-2.5 px-3 font-semibold text-slate-700">{row.type || `Type ${rIdx + 1}`} (DMC)</td>
+                          <td className="py-2.5 px-3 text-center font-bold text-slate-800">{cnt} Pax</td>
+                          <td className="py-2.5 px-3 text-center font-semibold text-amber-800">{acc.nights || 1} Nights</td>
+                          <td className="py-2.5 px-3 text-right font-bold text-slate-800">
+                            {activeSymbol}{displayRate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-black text-slate-900">
+                            {activeSymbol}{displaySubtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </td>
+                          <td className="py-2.5 px-3 text-right text-slate-500 font-semibold">{pct}%</td>
+                        </tr>
+                      );
+                    });
                   })
                 ) : (
                   accommodations.flatMap((acc, hIdx) => {
@@ -1177,7 +1395,7 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
                     Grand Total Accommodation Cost
                   </td>
                   <td className="py-3 px-3 text-center text-sm font-bold text-slate-800">
-                    {isDmc ? `${Math.max(0, rosterTotalPax - focCount)} Paying Pax` : `${accommodations.reduce((sum, acc) => sum + (parseInt(acc.single_rooms_count) || 0) + (parseInt(acc.double_rooms_count) || 0) + (parseInt(acc.triple_rooms_count) || 0), 0)} Rooms`}
+                    {isDmc ? `${accommodations.reduce((sum, acc) => sum + computeDmcHotelTotals(acc).totalPax, 0)} Pax` : `${accommodations.reduce((sum, acc) => sum + (parseInt(acc.single_rooms_count) || 0) + (parseInt(acc.double_rooms_count) || 0) + (parseInt(acc.triple_rooms_count) || 0), 0)} Rooms`}
                   </td>
                   <td className="py-3 px-3 text-center text-xs text-amber-800 font-bold">
                     {totalHotelNights} Nights
