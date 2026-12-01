@@ -7,31 +7,31 @@ export default function Navbar({ activeView, setActiveView, onNewTrip }) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
   return (
-    <header className="w-full bg-[#FAF8F5] border-b border-[#EEE9DF] px-6 py-3.5 sticky top-0 z-40">
-      <div className="max-w-7xl mx-auto flex items-center justify-between">
+    <header className="w-full bg-[#FAF8F5] border-b border-[#EEE9DF] px-4 md:px-6 py-3 sticky top-0 z-40">
+      <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
         
         {/* Left Branding */}
-        <div className="flex items-center space-x-3 cursor-pointer" onClick={() => setActiveView('trips')}>
-          <div className="w-10 h-10 rounded-full bg-[#F59E0B] flex items-center justify-center text-white shadow-sm font-bold text-lg">
+        <div className="flex items-center space-x-2.5 shrink-0 cursor-pointer" onClick={() => setActiveView('trips')}>
+          <div className="w-9 h-9 md:w-10 md:h-10 rounded-full bg-[#F59E0B] flex items-center justify-center text-white shadow-sm font-bold text-lg shrink-0">
             V
           </div>
           <div className="flex flex-col">
-            <span className="font-serif text-2xl font-bold tracking-tight text-[#10264B] leading-none">
+            <span className="font-serif text-xl md:text-2xl font-bold tracking-tight text-[#10264B] leading-none whitespace-nowrap">
               V-explore<span className="text-[#F59E0B]">.</span>
             </span>
-            <span className="font-script text-[#D97706] text-sm leading-tight tracking-wide font-medium mt-0.5">
+            <span className="hidden xl:block font-script text-[#D97706] text-sm leading-tight tracking-wide font-medium mt-0.5 whitespace-nowrap">
               traveling with us, is always a plus!
             </span>
           </div>
         </div>
 
         {/* Center Navigation Pills */}
-        <nav className="flex items-center space-x-2 bg-white/70 backdrop-blur-sm p-1.5 rounded-full border border-[#EEE9DF] shadow-xs">
+        <nav className="order-3 md:order-2 w-full md:w-auto flex items-center justify-center space-x-1.5 bg-white/80 backdrop-blur-sm p-1.5 rounded-full border border-[#EEE9DF] shadow-sm overflow-x-auto">
           <button
             onClick={() => setActiveView('trips')}
-            className={`px-5 py-1.5 rounded-full text-sm font-medium transition-all ${
+            className={`px-3.5 lg:px-5 py-1.5 rounded-full text-xs lg:text-sm font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer ${
               activeView === 'trips'
-                ? 'bg-[#FEF08A] text-[#854D0E] shadow-xs font-semibold'
+                ? 'bg-[#FEF08A] text-[#854D0E] shadow-sm font-semibold'
                 : 'text-[#475569] hover:text-[#0F172A] hover:bg-slate-50'
             }`}
           >
@@ -40,26 +40,26 @@ export default function Navbar({ activeView, setActiveView, onNewTrip }) {
           
           <button
             onClick={onNewTrip}
-            className={`px-5 py-1.5 rounded-full text-sm font-medium transition-all flex items-center space-x-1.5 ${
+            className={`px-3.5 lg:px-5 py-1.5 rounded-full text-xs lg:text-sm font-medium transition-all flex items-center space-x-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
               activeView === 'editor' && !activeView.isEditingExisting
-                ? 'bg-[#FEF08A] text-[#854D0E] shadow-xs font-semibold'
+                ? 'bg-[#FEF08A] text-[#854D0E] shadow-sm font-semibold'
                 : 'text-[#475569] hover:text-[#0F172A] hover:bg-slate-50'
             }`}
           >
-            <PlusCircle className="w-4 h-4" />
+            <PlusCircle className="w-4 h-4 shrink-0" />
             <span>Create New</span>
           </button>
 
           {canManageUsers && (
             <button
               onClick={() => setActiveView('users')}
-              className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all flex items-center space-x-1.5 ${
+              className={`px-3 lg:px-4 py-1.5 rounded-full text-xs lg:text-sm font-medium transition-all flex items-center space-x-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                 activeView === 'users'
-                  ? 'bg-[#FEF08A] text-[#854D0E] shadow-xs font-semibold'
+                  ? 'bg-[#FEF08A] text-[#854D0E] shadow-sm font-semibold'
                   : 'text-[#475569] hover:text-[#0F172A] hover:bg-slate-50'
               }`}
             >
-              <Users className="w-4 h-4" />
+              <Users className="w-4 h-4 shrink-0" />
               <span>{isSuperAdmin ? 'Users & RBAC' : 'Team Delegation'}</span>
             </button>
           )}
@@ -67,20 +67,20 @@ export default function Navbar({ activeView, setActiveView, onNewTrip }) {
           {canViewAuditLogs && (
             <button
               onClick={() => setActiveView('audit')}
-              className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all flex items-center space-x-1.5 ${
+              className={`px-3 lg:px-4 py-1.5 rounded-full text-xs lg:text-sm font-medium transition-all flex items-center space-x-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                 activeView === 'audit'
-                  ? 'bg-[#FEF08A] text-[#854D0E] shadow-xs font-semibold'
+                  ? 'bg-[#FEF08A] text-[#854D0E] shadow-sm font-semibold'
                   : 'text-[#475569] hover:text-[#0F172A] hover:bg-slate-50'
               }`}
             >
-              <Activity className="w-4 h-4" />
+              <Activity className="w-4 h-4 shrink-0" />
               <span>Audit Logs</span>
             </button>
           )}
         </nav>
 
         {/* Right User Profile Dropdown */}
-        <div className="relative">
+        <div className="relative order-2 md:order-3 shrink-0">
           <button
             onClick={() => setDropdownOpen(!dropdownOpen)}
             className="flex items-center space-x-2.5 p-1.5 rounded-full hover:bg-white border border-transparent hover:border-[#EEE9DF] transition-all"

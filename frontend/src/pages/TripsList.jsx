@@ -71,8 +71,8 @@ export default function TripsList({ onSelectTrip, onNewTrip }) {
       {/* Title & Actions Bar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center space-x-3">
-            <h1 className="font-serif text-3xl font-bold text-[#10264B]">All Travel Cost Sheets</h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#10264B]">All Travel Cost Sheets</h1>
             {isSuperAdmin ? (
               <span className="px-3.5 py-1 rounded-full bg-[#FEF3C7] text-[#92400E] font-bold text-xs flex items-center space-x-1.5 shadow-2xs">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#92400E]" />

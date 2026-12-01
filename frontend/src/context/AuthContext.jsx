@@ -3,32 +3,18 @@ import { api } from '../api/client';
 
 const AuthContext = createContext(null);
 
-export const DEFAULT_USER = {
-  id: 1,
-  username: 'admin@vexplore.com',
-  email: 'admin@vexplore.com',
-  full_name: 'V-Explore Admin',
-  is_active: true,
-  roles: [{ id: 1, name: 'Super Admin' }]
-};
-
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem('vexplore_user');
-      return saved ? JSON.parse(saved) : DEFAULT_USER;
-    } catch {
-      return DEFAULT_USER;
-    }
+    const saved = localStorage.getItem('vexplore_user');
+    return saved ? JSON.parse(saved) : null;
   });
-  const [token, setToken] = useState(() => localStorage.getItem('vexplore_token') || 'demo_token');
-  const [loading, setLoading] = useState(false);
+  const [token, setToken] = useState(() => localStorage.getItem('vexplore_token'));
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const handleAuthExpired = () => {
-      // In demo/test mode, fall back to default demo user instead of locking the user out
-      setUser(DEFAULT_USER);
-      setToken('demo_token');
+      setUser(null);
+      setToken(null);
     };
     window.addEventListener('auth-expired', handleAuthExpired);
     return () => window.removeEventListener('auth-expired', handleAuthExpired);
@@ -36,18 +22,14 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     async function initUser() {
-      if (token && token !== 'demo_token') {
+      if (token) {
         try {
           const profile = await api.getMe();
-          if (profile) {
-            setUser(profile);
-            localStorage.setItem('vexplore_user', JSON.stringify(profile));
-          }
+          setUser(profile);
+          localStorage.setItem('vexplore_user', JSON.stringify(profile));
         } catch (err) {
-          setUser(DEFAULT_USER);
+          logout();
         }
-      } else {
-        setUser(DEFAULT_USER);
       }
       setLoading(false);
     }
@@ -55,30 +37,25 @@ export function AuthProvider({ children }) {
   }, [token]);
 
   const login = async (username, password) => {
-    try {
-      const res = await api.login(username, password);
-      localStorage.setItem('vexplore_token', res.access_token);
-      setToken(res.access_token);
-      const profile = await api.getMe();
-      setUser(profile);
-      localStorage.setItem('vexplore_user', JSON.stringify(profile));
-      return profile;
-    } catch (e) {
-      setUser(DEFAULT_USER);
-      return DEFAULT_USER;
-    }
+    const res = await api.login(username, password);
+    localStorage.setItem('vexplore_token', res.access_token);
+    setToken(res.access_token);
+    const profile = await api.getMe();
+    setUser(profile);
+    localStorage.setItem('vexplore_user', JSON.stringify(profile));
+    return profile;
   };
 
   const logout = () => {
     localStorage.removeItem('vexplore_token');
     localStorage.removeItem('vexplore_user');
-    setToken('demo_token');
-    setUser(DEFAULT_USER);
+    setToken(null);
+    setUser(null);
   };
 
-  const isSuperAdmin = user?.roles?.some(r => r.name === 'Super Admin') ?? true;
-  const isSeniorOperator = user?.roles?.some(r => r.name === 'Senior Operator') ?? false;
-  const isOperator = user?.roles?.some(r => r.name === 'Operator') ?? false;
+  const isSuperAdmin = user?.roles?.some(r => r.name === 'Super Admin');
+  const isSeniorOperator = user?.roles?.some(r => r.name === 'Senior Operator');
+  const isOperator = user?.roles?.some(r => r.name === 'Operator');
 
   // RBAC Privileges:
   // - Super Admin: Full system access, trip approvals, all user management, audit logs

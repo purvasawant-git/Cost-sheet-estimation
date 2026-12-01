@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from app.core.config import settings
-from app.core.database import Base, engine
+from app.core.database import Base, engine, SessionLocal
 from app.api.v1 import auth, users, classifications, trips, trip_details, export, audit
 
 # Initialize database tables
@@ -28,6 +28,9 @@ def auto_migrate_sqlite():
                 col_names = [r[1] for r in res]
                 if "duration_nights" not in col_names:
                     conn.execute(text("ALTER TABLE trips ADD COLUMN duration_nights INTEGER DEFAULT 0"))
+                    conn.commit()
+                if "is_dmc" not in col_names:
+                    conn.execute(text("ALTER TABLE trips ADD COLUMN is_dmc BOOLEAN DEFAULT 0"))
                     conn.commit()
 
             if "trip_participants" in tables:
@@ -46,6 +49,8 @@ def auto_migrate_sqlite():
                     ("female_staff_count", "INTEGER", "0"),
                     ("male_staff_count", "INTEGER", "0"),
                     ("allocation_details", "TEXT", "NULL"),
+                    ("foc_count", "INTEGER", "0"),
+                    ("foc_room_type", "VARCHAR(50)", "'Single'"),
                 ]:
                     if col not in p_col_names:
                         conn.execute(text(f"ALTER TABLE trip_participants ADD COLUMN {col} {ctype} DEFAULT {cdef}"))
@@ -78,6 +83,75 @@ def auto_migrate_sqlite():
         print(f"Migration check notice: {e}")
 
 auto_migrate_sqlite()
+
+
+def ensure_initial_seed():
+    """Ensure essential classifications, RBAC roles, and default accounts exist on fresh deployments."""
+    from app.models.classification import TripCategory, TripType, PlanningMode
+    from app.models.user import Role, User
+    from app.core.security import get_password_hash
+
+    db = SessionLocal()
+    try:
+        # 1. Roles
+        default_roles = {
+            "Super Admin": "Full administrator privileges across the entire system",
+            "Senior Operator": "Can manage Operators, view audit logs, and manage trips",
+            "Operator": "Trip cost sheet creator and editor",
+        }
+        role_map = {}
+        for r_name, r_desc in default_roles.items():
+            role = db.query(Role).filter(Role.name == r_name).first()
+            if not role:
+                role = Role(name=r_name, description=r_desc)
+                db.add(role)
+                db.flush()
+            role_map[r_name] = role
+
+        # 2. Trip Categories
+        if db.query(TripCategory).count() == 0:
+            for name in ["Domestic", "International"]:
+                db.add(TripCategory(name=name, is_active=True))
+
+        # 3. Trip Types
+        if db.query(TripType).count() == 0:
+            for name in ["Institute Trip", "Commercial Trip", "FIT Trip"]:
+                db.add(TripType(name=name, is_active=True))
+
+        # 4. Planning Modes
+        if db.query(PlanningMode).count() == 0:
+            for name in ["Self-Planned", "Tour Planner"]:
+                db.add(PlanningMode(name=name, is_active=True))
+
+        # 5. Default users when database has no users yet
+        if db.query(User).count() == 0:
+            admin_user = User(
+                email="admin@vexplore.com",
+                full_name="V-Explore Super Admin",
+                hashed_password=get_password_hash("AdminPassword@123"),
+                is_active=True,
+            )
+            admin_user.roles.append(role_map["Super Admin"])
+            db.add(admin_user)
+
+            operator_user = User(
+                email="operator@vexplore.com",
+                full_name="V-Explore Lead Operator",
+                hashed_password=get_password_hash("OperatorPassword@123"),
+                is_active=True,
+            )
+            operator_user.roles.append(role_map["Operator"])
+            db.add(operator_user)
+
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        print(f"Initial seed check notice: {e}")
+    finally:
+        db.close()
+
+
+ensure_initial_seed()
 
 app = FastAPI(
     title=settings.PROJECT_NAME,

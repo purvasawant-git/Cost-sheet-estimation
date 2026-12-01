@@ -54,25 +54,32 @@ export default function App() {
     return () => window.removeEventListener('wheel', handleWheel);
   }, []);
 
-  useEffect(() => {
-    async function loadMeta() {
-      try {
-        const [cats, typs] = await Promise.all([
-          api.getCategories(),
-          api.getTypes()
-        ]);
-        setCategories(cats || []);
-        setTypes(typs || []);
-        if (cats?.length) setModalForm(prev => ({ ...prev, category_id: cats[0].id }));
-        if (typs?.length) setModalForm(prev => ({ ...prev, type_id: typs[0].id }));
-      } catch (e) {
-        console.error("Error loading classification metadata:", e);
-      }
+  const loadMeta = async () => {
+    try {
+      const [cats, typs] = await Promise.all([
+        api.getCategories(),
+        api.getTypes()
+      ]);
+      setCategories(cats || []);
+      setTypes(typs || []);
+      if (cats?.length) setModalForm(prev => ({ ...prev, category_id: cats.some(c => c.id === prev.category_id) ? prev.category_id : cats[0].id }));
+      if (typs?.length) setModalForm(prev => ({ ...prev, type_id: typs.some(t => t.id === prev.type_id) ? prev.type_id : typs[0].id }));
+    } catch (e) {
+      console.error("Error loading classification metadata:", e);
     }
+  };
+
+  useEffect(() => {
     if (user) {
       loadMeta();
     }
   }, [user]);
+
+  useEffect(() => {
+    if (showNewTripModal && (categories.length === 0 || types.length === 0)) {
+      loadMeta();
+    }
+  }, [showNewTripModal]);
 
   if (loading) {
     return (
@@ -221,9 +228,13 @@ export default function App() {
                     onChange={(e) => handleModalFieldChange('category_id', parseInt(e.target.value))}
                     className="w-full px-3 py-2.5 rounded-2xl border border-slate-200 text-sm font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
                   >
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
+                    {categories.length === 0 ? (
+                      <option value="">Loading categories...</option>
+                    ) : (
+                      categories.map((c) => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))
+                    )}
                   </select>
                 </div>
 
@@ -236,9 +247,13 @@ export default function App() {
                     onChange={(e) => handleModalFieldChange('type_id', parseInt(e.target.value))}
                     className="w-full px-3 py-2.5 rounded-2xl border border-slate-200 text-sm font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
                   >
-                    {types.map((t) => (
-                      <option key={t.id} value={t.id}>{t.name}</option>
-                    ))}
+                    {types.length === 0 ? (
+                      <option value="">Loading types...</option>
+                    ) : (
+                      types.map((t) => (
+                        <option key={t.id} value={t.id}>{t.name}</option>
+                      ))
+                    )}
                   </select>
                 </div>
               </div>
