@@ -1,0 +1,44 @@
+
+name: Deploy to Hostinger VPS
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy application to VPS
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          port: ${{ secrets.VPS_PORT }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: |
+            set -e
+
+            echo "Starting deployment..."
+
+            cd /var/www/Cost-sheet-estimation
+
+            git fetch origin main
+            git reset --hard origin/main
+
+            cd frontend
+
+            npm ci
+            npm run build
+
+            sudo /usr/bin/systemctl restart cost-sheet
+
+            sleep 3
+
+            curl -fsS http://127.0.0.1:8000/ > /dev/null
+
+            echo "Deployment completed successfully!"
+
