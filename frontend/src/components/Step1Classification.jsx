@@ -84,21 +84,23 @@ export default function Step1Classification({ trip, categories, types, onUpdate,
     e.preventDefault();
     setIsSubmitting(true);
     try {
+      const safeNights = Math.max(0, parseInt(formData.duration_nights) || 0);
+      const safeExchangeRate = parseFloat(formData.exchange_rate) || 1.0;
       if (onUpdate) {
         await onUpdate({
           trip_name: formData.trip_name,
-          category_id: formData.category_id,
-          type_id: formData.type_id,
+          category_id: parseInt(formData.category_id) || 2,
+          type_id: parseInt(formData.type_id) || 1,
           is_dmc: Boolean(formData.is_dmc),
-          duration_nights: formData.duration_nights,
-          duration_days: formData.duration_nights + 1,
+          duration_nights: safeNights,
+          duration_days: safeNights + 1,
           basic_info: {
             origin_city: formData.origin_city,
             primary_destination: formData.primary_destination,
             travel_start_date: formData.travel_start_date,
             travel_end_date: formData.travel_end_date,
-            currency: formData.currency,
-            exchange_rate: formData.exchange_rate
+            currency: formData.currency || 'INR',
+            exchange_rate: safeExchangeRate
           }
         });
       }

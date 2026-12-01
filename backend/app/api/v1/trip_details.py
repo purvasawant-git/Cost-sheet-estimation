@@ -190,6 +190,7 @@ def update_travel_segments(
     trip = db.query(Trip).filter(Trip.id == trip_id).first()
     if not trip:
         raise HTTPException(status_code=404, detail="Trip not found")
+    check_trip_edit_permission(trip, user)
         
     db.query(TripTravelSegment).filter(TripTravelSegment.trip_id == trip.id).delete()
     for seg in segments:
@@ -212,6 +213,7 @@ def update_accommodations(
     trip = db.query(Trip).filter(Trip.id == trip_id).first()
     if not trip:
         raise HTTPException(status_code=404, detail="Trip not found")
+    check_trip_edit_permission(trip, user)
         
     db.query(TripAccommodation).filter(TripAccommodation.trip_id == trip.id).delete()
     for acc in accommodations:
@@ -234,6 +236,7 @@ def update_meals(
     trip = db.query(Trip).filter(Trip.id == trip_id).first()
     if not trip:
         raise HTTPException(status_code=404, detail="Trip not found")
+    check_trip_edit_permission(trip, user)
         
     db.query(TripMeal).filter(TripMeal.trip_id == trip.id).delete()
     for m in meals:
@@ -256,6 +259,7 @@ def update_activities(
     trip = db.query(Trip).filter(Trip.id == trip_id).first()
     if not trip:
         raise HTTPException(status_code=404, detail="Trip not found")
+    check_trip_edit_permission(trip, user)
         
     db.query(TripActivity).filter(TripActivity.trip_id == trip.id).delete()
     for a in activities:
@@ -278,6 +282,7 @@ def update_visas(
     trip = db.query(Trip).filter(Trip.id == trip_id).first()
     if not trip:
         raise HTTPException(status_code=404, detail="Trip not found")
+    check_trip_edit_permission(trip, user)
         
     db.query(TripVisa).filter(TripVisa.trip_id == trip.id).delete()
     for v in visas:
@@ -300,6 +305,7 @@ def update_insurances(
     trip = db.query(Trip).filter(Trip.id == trip_id).first()
     if not trip:
         raise HTTPException(status_code=404, detail="Trip not found")
+    check_trip_edit_permission(trip, user)
         
     db.query(TripInsurance).filter(TripInsurance.trip_id == trip.id).delete()
     for i in insurances:
@@ -322,6 +328,7 @@ def update_overheads(
     trip = db.query(Trip).filter(Trip.id == trip_id).first()
     if not trip:
         raise HTTPException(status_code=404, detail="Trip not found")
+    check_trip_edit_permission(trip, user)
         
     db.query(TripOverhead).filter(TripOverhead.trip_id == trip.id).delete()
     for o in overheads:
@@ -372,6 +379,7 @@ def update_cost_summary(
     cs.tds_percentage = summary_in.tds_percentage
     
     db.commit()
+    db.refresh(trip)
     sync_trip_cost_summary(db, trip)
 
     # Detect & log change diffs if updated by Super Admin

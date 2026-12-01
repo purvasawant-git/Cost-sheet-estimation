@@ -371,31 +371,31 @@ export default function Step3Participants({ trip, onSave, onNext, onPrev }) {
     try {
       if (onSave) {
         await onSave({
-          girls_count: formData.girls_count,
-          boys_count: formData.boys_count,
+          girls_count: parseInt(formData.girls_count) || 0,
+          boys_count: parseInt(formData.boys_count) || 0,
           student_room_type: formData.girls_room_type,
           girls_room_type: formData.girls_room_type,
           boys_room_type: formData.boys_room_type,
 
-          female_faculty_count: formData.female_faculty_count,
-          male_faculty_count: formData.male_faculty_count,
+          female_faculty_count: parseInt(formData.female_faculty_count) || 0,
+          male_faculty_count: parseInt(formData.male_faculty_count) || 0,
           faculty_room_type: formData.female_faculty_room_type,
           female_faculty_room_type: formData.female_faculty_room_type,
           male_faculty_room_type: formData.male_faculty_room_type,
 
-          female_staff_count: formData.female_staff_count,
-          male_staff_count: formData.male_staff_count,
+          female_staff_count: parseInt(formData.female_staff_count) || 0,
+          male_staff_count: parseInt(formData.male_staff_count) || 0,
           staff_room_type: formData.female_staff_room_type,
           female_staff_room_type: formData.female_staff_room_type,
           male_staff_room_type: formData.male_staff_room_type,
 
-          tour_managers_count: formData.female_staff_count,
-          local_guides_count: formData.male_staff_count,
-          foc_count: Number(formData.foc_count || 0),
+          tour_managers_count: parseInt(formData.female_staff_count) || 0,
+          local_guides_count: parseInt(formData.male_staff_count) || 0,
+          foc_count: parseInt(formData.foc_count) || 0,
           foc_room_type: formData.foc_room_type || 'Single',
 
           allocation_details: {
-            foc_count: Number(formData.foc_count || 0),
+            foc_count: parseInt(formData.foc_count) || 0,
             foc_room_type: formData.foc_room_type || 'Single',
             girls_remainder_mode: formData.girls_remainder_mode,
             boys_remainder_mode: formData.boys_remainder_mode,

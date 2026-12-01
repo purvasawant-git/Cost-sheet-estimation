@@ -65,6 +65,7 @@ export default function TripEditor({ tripId, onBackToList }) {
       setTrip(finalTrip);
     } catch (err) {
       alert("Error saving: " + err.message);
+      throw err;
     }
   };
 
@@ -116,6 +117,9 @@ export default function TripEditor({ tripId, onBackToList }) {
       if (updated) setTrip(updated);
     } catch (err) {
       alert("Error saving step: " + err.message);
+      if (stepNumber !== 9) {
+        throw err;
+      }
     }
   };
 

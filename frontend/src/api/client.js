@@ -8,10 +8,15 @@ export async function apiRequest(endpoint, options = {}) {
     ...(options.headers || {})
   };
 
-  const response = await fetch(`${API_BASE}${endpoint}`, {
-    ...options,
-    headers
-  });
+  let response;
+  try {
+    response = await fetch(`${API_BASE}${endpoint}`, {
+      ...options,
+      headers
+    });
+  } catch (networkErr) {
+    throw new Error('Network error: Unable to reach server. Please check connection and try again.');
+  }
 
   if (response.status === 401) {
     localStorage.removeItem('vexplore_token');
@@ -20,12 +25,25 @@ export async function apiRequest(endpoint, options = {}) {
   }
 
   if (!response.ok) {
-    let errorDetail = 'API request failed';
+    let errorDetail = `API request failed (HTTP ${response.status})`;
     try {
       const data = await response.json();
-      errorDetail = data.detail || errorDetail;
+      if (Array.isArray(data.detail)) {
+        errorDetail = data.detail
+          .map(d => {
+            const loc = Array.isArray(d.loc) ? d.loc.slice(1).join('.') : '';
+            return loc ? `${loc}: ${d.msg}` : (d.msg || JSON.stringify(d));
+          })
+          .join('; ');
+      } else if (typeof data.detail === 'string' && data.detail) {
+        errorDetail = data.detail;
+      }
     } catch (e) {}
     throw new Error(errorDetail);
+  }
+
+  if (response.status === 204) {
+    return null;
   }
 
   return response.json();

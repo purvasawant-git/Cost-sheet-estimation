@@ -385,7 +385,22 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
         delete copy._inr_triple_room_cost;
         delete copy._inr_rate;
         delete copy.currency_mode;
-        return copy;
+        delete copy.pax_count;
+        return {
+          ...copy,
+          hotel_name: (copy.hotel_name || 'Hotel').trim() || 'Hotel',
+          nights: Math.max(0, parseInt(copy.nights) || 0),
+          single_rooms_count: Math.max(0, parseInt(copy.single_rooms_count) || 0),
+          double_rooms_count: Math.max(0, parseInt(copy.double_rooms_count) || 0),
+          triple_rooms_count: Math.max(0, parseInt(copy.triple_rooms_count) || 0),
+          quad_rooms_count: Math.max(0, parseInt(copy.quad_rooms_count) || 0),
+          cost_per_room_night: parseFloat(copy.cost_per_room_night) || 0,
+          single_room_cost: parseFloat(copy.single_room_cost) || 0,
+          double_room_cost: parseFloat(copy.double_room_cost) || 0,
+          triple_room_cost: parseFloat(copy.triple_room_cost) || 0,
+          total_room_cost: parseFloat(copy.total_room_cost) || 0,
+          meal_included: Boolean(copy.meal_included),
+        };
       });
       if (onSave) await onSave(cleanAccommodations);
       if (onNext) onNext();

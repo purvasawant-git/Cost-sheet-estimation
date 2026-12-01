@@ -33,7 +33,12 @@ export default function Step10Overheads({ trip, onSave, onNext, onPrev }) {
     e.preventDefault();
     setIsSubmitting(true);
     try {
-      if (onSave) await onSave(overheads);
+      const cleanOverheads = overheads.map((o, idx) => ({
+        category: (o.category || 'Misc').trim() || 'Misc',
+        description: o.description || '',
+        total_cost: parseFloat(o.total_cost) || 0,
+      }));
+      if (onSave) await onSave(cleanOverheads);
       if (onNext) onNext();
     } catch (err) {
       console.error("Save error:", err);
