@@ -437,7 +437,7 @@ export default function Step11CostSummary({ trip, onUpdateSummary, onPrev, onRef
                     </div>
 
                     <span className="text-xs text-slate-500 font-normal block mt-1.5">
-                      Applied on net cost · {activeMarginPercentage.toFixed(2)}% of net
+                      ₹{profitPerStudent.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} per {isCommercialOrFit ? 'paying pax' : 'student'} (margin ÷ {currentPayableCount})
                     </span>
                   </div>
 
