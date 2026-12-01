@@ -119,9 +119,11 @@ def calculate_trip_costs(trip: Trip) -> dict:
             kids_count = (trip.participants.girls_count or 0) + (trip.participants.boys_count or 0)
             adults_count = (trip.participants.female_faculty_count or 0) + (trip.participants.male_faculty_count or 0)
             payable_count = kids_count + adults_count
-            if payable_count == 0 and trip.participants.total_pax:
-                staff_count = (trip.participants.female_staff_count or 0) + (trip.participants.male_staff_count or 0)
-                payable_count = max(0, trip.participants.total_pax - staff_count)
+            if payable_count == 0:
+                legacy_total = getattr(trip.participants, "total_pax", 0) or 0
+                if legacy_total > 0:
+                    staff_count = (trip.participants.female_staff_count or 0) + (trip.participants.male_staff_count or 0)
+                    payable_count = max(0, legacy_total - staff_count)
         else:
             payable_count = (trip.participants.girls_count or 0) + (trip.participants.boys_count or 0)
 

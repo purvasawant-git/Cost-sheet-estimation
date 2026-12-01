@@ -309,6 +309,22 @@ def test_domestic_dmc_commercial_and_approval_lock():
     trip_id = trip_res.json()["id"]
 
     try:
+        # 0-participant Commercial Trip save on Step 2 and Step 3 must never raise 500
+        r_p_zero = client.put(
+            f"/api/v1/trips/{trip_id}/participants",
+            headers=op_headers,
+            json={"girls_count": 0, "boys_count": 0},
+        )
+        assert r_p_zero.status_code == 200, r_p_zero.text
+        assert r_p_zero.json()["cost_summary"]["payable_count"] == 0
+
+        r_a_zero = client.put(
+            f"/api/v1/trips/{trip_id}/accommodations",
+            headers=op_headers,
+            json=[],
+        )
+        assert r_a_zero.status_code == 200, r_a_zero.text
+
         # 10 girls, 10 boys, 2 faculty, 2 staff, 1 FOC -> Commercial payable = 22
         r_p = client.put(
             f"/api/v1/trips/{trip_id}/participants",

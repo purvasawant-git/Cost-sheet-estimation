@@ -611,6 +611,7 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
               combinedTotal,
               freeSingle,
               freeDbl,
+              freeTriple,
               payableSingle,
               payableDbl,
               payableTriple,
