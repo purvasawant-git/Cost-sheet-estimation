@@ -2,15 +2,19 @@ import os
 from pathlib import Path
 from pydantic_settings import BaseSettings
 from typing import Optional
-from dotenv import load_dotenv
+from dotenv import dotenv_values
 
-# Automatically locate and load .env from project root or backend folder
+# Locate backend/.env (preferred) and root .env
 root_dir = Path(__file__).resolve().parent.parent.parent.parent
 backend_dir = Path(__file__).resolve().parent.parent.parent
 
-for candidate in [backend_dir / ".env", root_dir / ".env", Path(".env")]:
+# Populate os.environ cleanly so an empty key in one .env file doesn't block a filled key in another
+for candidate in [root_dir / ".env", Path(".env"), backend_dir / ".env"]:
     if candidate.exists():
-        load_dotenv(dotenv_path=candidate, override=False)
+        values = dotenv_values(candidate)
+        for k, v in values.items():
+            if v is not None and str(v).strip() != "":
+                os.environ[k] = str(v)
 
 
 class Settings(BaseSettings):
@@ -35,8 +39,8 @@ class Settings(BaseSettings):
 
     # SMTP Automated Email Settings (configured solely via environment variables)
     SMTP_HOST: Optional[str] = os.getenv("SMTP_HOST", "")
-    SMTP_PORT: int = int(os.getenv("SMTP_PORT", "587"))
-    SMTP_USE_SSL: bool = os.getenv("SMTP_USE_SSL", "false").lower() == "true"
+    SMTP_PORT: int = int((os.getenv("SMTP_PORT", "587") or "587").strip())
+    SMTP_USE_SSL: bool = os.getenv("SMTP_USE_SSL", "false").strip().lower() == "true"
     SMTP_USER: Optional[str] = os.getenv("SMTP_USER", "")
     SMTP_PASSWORD: Optional[str] = os.getenv("SMTP_PASSWORD", "")
     EMAILS_FROM_EMAIL: Optional[str] = os.getenv("EMAILS_FROM_EMAIL") or os.getenv("SMTP_USER", "")

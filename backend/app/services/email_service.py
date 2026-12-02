@@ -1,5 +1,6 @@
 import logging
 import smtplib
+from datetime import datetime
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from typing import Optional, Dict, Any
@@ -7,12 +8,35 @@ from app.core.config import settings
 
 logger = logging.getLogger("vexplore.email")
 
+LAST_EMAIL_STATUS: Dict[str, Any] = {}
+
 
 def _portal_url(path_suffix: str = "") -> str:
     base = (settings.APP_BASE_URL or "https://costsheet.autoriders.download").rstrip("/")
     if not path_suffix:
         return base
     return f"{base}{path_suffix}"
+
+
+def get_email_diagnostics() -> Dict[str, Any]:
+    smtp_host = (settings.SMTP_HOST or "").strip()
+    smtp_user = (settings.SMTP_USER or "").strip()
+    smtp_pwd = (settings.SMTP_PASSWORD or "").strip()
+    from_email = (settings.EMAILS_FROM_EMAIL or smtp_user or "").strip()
+    use_ssl = bool(settings.SMTP_USE_SSL or settings.SMTP_PORT == 465)
+
+    return {
+        "configured": bool(smtp_host and smtp_user and smtp_pwd),
+        "smtp_host": smtp_host or None,
+        "smtp_port": settings.SMTP_PORT,
+        "use_ssl": use_ssl,
+        "smtp_user": smtp_user or None,
+        "smtp_password_set": bool(smtp_pwd),
+        "from_email": from_email or None,
+        "from_name": settings.EMAILS_FROM_NAME,
+        "app_base_url": settings.APP_BASE_URL,
+        "last_delivery": LAST_EMAIL_STATUS or None,
+    }
 
 
 def send_notification_email(
@@ -25,15 +49,25 @@ def send_notification_email(
     Sends an automated email using the single configured official application email account.
     Handles SMTP errors safely so DB state transitions (approvals, password resets) are never lost.
     """
-    from_address = (settings.EMAILS_FROM_EMAIL or settings.SMTP_USER or "noreply@localhost").strip()
+    global LAST_EMAIL_STATUS
+
+    smtp_host = (settings.SMTP_HOST or "").strip()
+    smtp_user = (settings.SMTP_USER or "").strip()
+    smtp_pwd = (settings.SMTP_PASSWORD or "").strip()
+    from_address = (settings.EMAILS_FROM_EMAIL or smtp_user or "noreply@localhost").strip()
     from_name = (settings.EMAILS_FROM_NAME or "V-Explore Cost Sheet Portal").strip()
     full_from = f"{from_name} <{from_address}>" if from_address else from_name
+    use_ssl = bool(settings.SMTP_USE_SSL or settings.SMTP_PORT == 465)
 
-    logger.info(f"[EMAIL NOTIFICATION] From: {full_from} | To: {recipient_email} | Subject: {subject}")
+    print(f"[EMAIL] Attempt -> To: {recipient_email} | From: {full_from} | Subject: {subject}", flush=True)
 
-    if not (settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD):
-        logger.info(f"SMTP credentials not configured; email notification logged for {recipient_email}.")
-        return {"sent": False, "mode": "logged", "error": None}
+    if not (smtp_host and smtp_user and smtp_pwd):
+        msg_info = "SMTP credentials missing (check SMTP_HOST, SMTP_USER, SMTP_PASSWORD in backend/.env)"
+        print(f"[EMAIL] SKIPPED: {msg_info}", flush=True)
+        logger.warning(msg_info)
+        res = {"sent": False, "mode": "logged", "error": msg_info, "to": recipient_email, "at": datetime.utcnow().isoformat()}
+        LAST_EMAIL_STATUS = res
+        return res
 
     try:
         msg = MIMEMultipart("alternative")
@@ -45,23 +79,29 @@ def send_notification_email(
         if html_content:
             msg.attach(MIMEText(html_content, "html", "utf-8"))
 
-        if settings.SMTP_USE_SSL or settings.SMTP_PORT == 465:
-            with smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
-                server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+        if use_ssl:
+            with smtplib.SMTP_SSL(smtp_host, settings.SMTP_PORT, timeout=20) as server:
+                server.login(smtp_user, smtp_pwd)
                 server.sendmail(from_address, [recipient_email], msg.as_string())
         else:
-            with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
+            with smtplib.SMTP(smtp_host, settings.SMTP_PORT, timeout=20) as server:
                 server.ehlo()
                 server.starttls()
                 server.ehlo()
-                server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+                server.login(smtp_user, smtp_pwd)
                 server.sendmail(from_address, [recipient_email], msg.as_string())
 
-        logger.info(f"SMTP email delivered successfully to {recipient_email}")
-        return {"sent": True, "mode": "smtp", "error": None}
+        print(f"[EMAIL] DELIVERED -> To: {recipient_email} via {smtp_host}:{settings.SMTP_PORT}", flush=True)
+        res = {"sent": True, "mode": "smtp", "error": None, "to": recipient_email, "at": datetime.utcnow().isoformat()}
+        LAST_EMAIL_STATUS = res
+        return res
     except Exception as exc:
-        logger.error(f"SMTP delivery failed for {recipient_email}: {exc}")
-        return {"sent": False, "mode": "failed", "error": str(exc)}
+        err_text = f"{type(exc).__name__}: {exc}"
+        print(f"[EMAIL] FAILED -> To: {recipient_email} | {err_text}", flush=True)
+        logger.error(f"SMTP delivery failed for {recipient_email}: {err_text}")
+        res = {"sent": False, "mode": "failed", "error": err_text, "to": recipient_email, "at": datetime.utcnow().isoformat()}
+        LAST_EMAIL_STATUS = res
+        return res
 
 
 def send_password_reset_code_email(

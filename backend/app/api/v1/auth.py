@@ -12,7 +12,7 @@ from sqlalchemy import func
 from app.core.database import get_db
 from app.core.security import verify_password, get_password_hash, create_access_token
 from app.core.config import settings
-from app.core.access import get_current_user
+from app.core.access import get_current_user, require_super_admin
 from app.models.user import User, PasswordResetCode
 from app.schemas.auth import (
     Token,
@@ -23,7 +23,11 @@ from app.schemas.auth import (
 )
 from app.schemas.user import UserOut
 from app.services.audit_service import create_audit_log
-from app.services.email_service import send_password_reset_code_email
+from app.services.email_service import (
+    send_password_reset_code_email,
+    send_notification_email,
+    get_email_diagnostics,
+)
 
 router = APIRouter()
 
@@ -240,3 +244,25 @@ def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db))
     )
 
     return {"message": "Password has been reset successfully. You can now sign in with your new password."}
+
+
+@router.get("/email-status")
+def email_status(current_user: User = Depends(require_super_admin)):
+    """Super Admin diagnostic check for official SMTP email configuration (no passwords exposed)."""
+    return get_email_diagnostics()
+
+
+@router.post("/test-email")
+def send_test_email(
+    payload: ForgotPasswordRequest = None,
+    current_user: User = Depends(require_super_admin)
+):
+    """Super Admin diagnostic action to test live SMTP delivery immediately."""
+    target = payload.email.strip() if payload and payload.email else current_user.email
+    res = send_notification_email(
+        recipient_email=target,
+        subject="V-Explore Cost Sheet Portal – SMTP Test Email",
+        message_body="This is a test email from the V-Explore Cost Sheet Portal confirming your SMTP email configuration works.",
+    )
+    return res
+

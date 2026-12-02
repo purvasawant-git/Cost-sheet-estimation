@@ -72,6 +72,12 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ email, code, new_password })
     }),
+  getEmailStatus: () => apiRequest('/auth/email-status'),
+  sendTestEmail: (email) =>
+    apiRequest('/auth/test-email', {
+      method: 'POST',
+      body: JSON.stringify({ email })
+    }),
 
   // Classifications
   getCategories: () => apiRequest('/classifications/categories'),
