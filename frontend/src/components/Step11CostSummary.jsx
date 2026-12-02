@@ -961,7 +961,14 @@ export default function Step11CostSummary({ trip, canEditTrip = true, hasEditPer
           <div className="pt-4 border-t border-slate-100 space-y-2">
             <h5 className="text-xs font-bold text-slate-500 uppercase tracking-wider">Approval History</h5>
             <div className="space-y-2">
-              {trip.approvals.map((appr) => (
+              {[...trip.approvals]
+                .sort((a, b) => {
+                  const ta = new Date(a.reviewed_at || a.submitted_at || a.created_at || 0).getTime();
+                  const tb = new Date(b.reviewed_at || b.submitted_at || b.created_at || 0).getTime();
+                  if (tb !== ta) return tb - ta;
+                  return (b.id || 0) - (a.id || 0);
+                })
+                .map((appr) => (
                 <div key={appr.id} className="text-xs p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center space-x-2">
