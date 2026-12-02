@@ -206,8 +206,8 @@ export default function Step6Meals({ trip, onSave, onNext, onPrev }) {
       {/* Header Pill & Action Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="inline-block px-4 py-1.5 rounded-full bg-[#FEF3C7] text-[#92400E] font-semibold text-xs tracking-wide uppercase">
-            Step 5: Meal Packages & Cost Estimation
+          <div className="text-xs font-bold text-amber-800 uppercase tracking-wider">
+            STEP 5 : MEAL PACKAGES &amp; COST ESTIMATION
           </div>
         </div>
 

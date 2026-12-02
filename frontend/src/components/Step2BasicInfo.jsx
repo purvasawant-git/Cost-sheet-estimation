@@ -27,8 +27,8 @@ export default function Step2BasicInfo({ trip, onSave, onNext, onPrev }) {
 
   return (
     <form onSubmit={handleSubmit} className="bg-white rounded-3xl border border-[#EEE9DF] p-7 shadow-xs space-y-6">
-      <div className="inline-block px-4 py-1.5 rounded-full bg-[#FEF3C7] text-[#92400E] font-semibold text-xs tracking-wide uppercase">
-        Step 2: Basic Information & Operational Parameters
+      <div className="text-xs font-bold text-amber-800 uppercase tracking-wider">
+        STEP 2 : BASIC INFORMATION &amp; OPERATIONAL PARAMETERS
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

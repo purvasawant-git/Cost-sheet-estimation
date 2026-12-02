@@ -526,7 +526,7 @@ export default function Step3Participants({ trip, onSave, onNext, onPrev }) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="text-xs font-bold text-amber-800 uppercase tracking-wider mb-0.5">
-            STEP 2 · PARTICIPANTS &amp; ROSTER
+            STEP 2 : PARTICIPANTS &amp; ROSTER
           </div>
         </div>
 

@@ -223,8 +223,8 @@ export default function Step7Activities({ trip, onSave, onNext, onPrev }) {
       {/* Header Pill & Top Controls: Currency Toggle & Add Dropdown */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="inline-block px-4 py-1.5 rounded-full bg-[#FEF3C7] text-[#92400E] font-semibold text-xs tracking-wide uppercase">
-            Step 6: Activities & Other Expenses
+          <div className="text-xs font-bold text-amber-800 uppercase tracking-wider">
+            STEP 6 : ACTIVITIES &amp; OTHER EXPENSES
           </div>
         </div>
 

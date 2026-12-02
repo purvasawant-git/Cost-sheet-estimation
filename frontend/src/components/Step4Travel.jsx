@@ -547,8 +547,8 @@ export default function Step4Travel({ trip, onSave, onNext, onPrev }) {
       {/* Header Pill & Top Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <div className="inline-block px-4 py-1.5 rounded-full bg-[#FEF3C7] text-[#92400E] font-semibold text-xs tracking-wide uppercase">
-            Step 4: Travel & Logistics
+          <div className="text-xs font-bold text-amber-800 uppercase tracking-wider">
+            STEP 4 : TRAVEL &amp; LOGISTICS
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">

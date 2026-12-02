@@ -51,8 +51,8 @@ export default function Step8Visa({ trip, onSave, onNext, onPrev }) {
   return (
     <form onSubmit={handleSubmit} className="bg-white rounded-3xl border border-[#EEE9DF] p-7 shadow-xs space-y-6">
       <div className="flex items-center justify-between">
-        <div className="inline-block px-4 py-1.5 rounded-full bg-[#FEF3C7] text-[#92400E] font-semibold text-xs tracking-wide uppercase">
-          Step 7: Visa Processing
+        <div className="text-xs font-bold text-amber-800 uppercase tracking-wider">
+          STEP 7 : VISA PROCESSING
         </div>
         <button
           type="button"

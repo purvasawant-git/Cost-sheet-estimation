@@ -592,8 +592,8 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div>
-          <div className="inline-block px-3.5 py-1 rounded-full bg-[#FEF3C7] text-[#92400E] font-semibold text-xs tracking-wide uppercase">
-            {isDmc ? 'Step 3: DMC Accommodation (Fixed Rate / Pax)' : 'Step 3: Accommodation & PNC Room Allocation'}
+          <div className="text-xs font-bold text-amber-800 uppercase tracking-wider">
+            {isDmc ? 'STEP 3 : DMC ACCOMMODATION (FIXED RATE / PAX)' : 'STEP 3 : ACCOMMODATION & PNC ROOM ALLOCATION'}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
