@@ -221,7 +221,6 @@ export default function Step11CostSummary({ trip, canEditTrip = true, hasEditPer
       setApprovalComment('');
       setShowChangesModal(false);
       setChangesCommentError(null);
-      alert(`Trip status successfully updated to: ${action}`);
       if (onRefresh) onRefresh();
     } catch (err) {
       alert(`Approval error: ${err.message}`);
