@@ -50,6 +50,7 @@ export default function Step11CostSummary({ trip, canEditTrip = true, hasEditPer
   const [showChangesModal, setShowChangesModal] = useState(false);
   const [changesCommentError, setChangesCommentError] = useState(null);
   const [submittingAction, setSubmittingAction] = useState(false);
+  const [approvalFeedback, setApprovalFeedback] = useState(null);
 
   const tripIdRef = useRef(trip?.id);
   // Sync state only when switching to a different trip, preventing typing resets
@@ -213,6 +214,7 @@ export default function Step11CostSummary({ trip, canEditTrip = true, hasEditPer
   const handleApprovalAction = async (action, customComment = null) => {
     const finalComment = customComment !== null ? customComment : approvalComment;
     setSubmittingAction(true);
+    setApprovalFeedback(null);
     try {
       await api.submitApproval(trip.id, {
         action,
@@ -221,9 +223,10 @@ export default function Step11CostSummary({ trip, canEditTrip = true, hasEditPer
       setApprovalComment('');
       setShowChangesModal(false);
       setChangesCommentError(null);
+      setApprovalFeedback({ type: 'success', text: `Trip status updated to ${action}.` });
       if (onRefresh) onRefresh();
     } catch (err) {
-      alert(`Approval error: ${err.message}`);
+      setApprovalFeedback({ type: 'error', text: `Approval error: ${err.message}` });
     } finally {
       setSubmittingAction(false);
     }
@@ -889,6 +892,16 @@ export default function Step11CostSummary({ trip, canEditTrip = true, hasEditPer
             )}
           </div>
         </div>
+
+        {approvalFeedback && (
+          <div className={`px-4 py-2.5 rounded-2xl text-xs font-medium border ${
+            approvalFeedback.type === 'error'
+              ? 'bg-red-50 border-red-200 text-red-700'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+          }`}>
+            {approvalFeedback.text}
+          </div>
+        )}
 
         {/* Mandatory Request Changes Modal */}
         {showChangesModal && (
