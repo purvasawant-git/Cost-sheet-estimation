@@ -23,8 +23,9 @@ class Settings(BaseSettings):
     # Public Portal Base URL for deep links inside automated emails
     APP_BASE_URL: str = os.getenv("APP_BASE_URL", "https://costsheet.autoriders.download")
 
-    # Optional override/supplemental Super Admin receiver email
+    # Replace/configure Super Admin email & initial password (for fresh DB) via .env
     SUPER_ADMIN_EMAIL: Optional[str] = os.getenv("SUPER_ADMIN_EMAIL", "")
+    SUPER_ADMIN_INITIAL_PASSWORD: Optional[str] = os.getenv("SUPER_ADMIN_INITIAL_PASSWORD", "")
 
     # Database: SQLite by default
     DATABASE_URL: str = os.getenv(

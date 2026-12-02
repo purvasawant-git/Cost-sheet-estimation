@@ -293,3 +293,36 @@ def test_password_recovery_single_use_expiry_and_no_enumeration():
     finally:
         if temp_user_id:
             client.delete(f"/api/v1/users/{temp_user_id}", headers=admin_headers)
+
+
+def test_super_admin_email_replacement_from_env():
+    """
+    Verifies sync_super_admin_from_env() completely replaces the active Super Admin
+    email when SUPER_ADMIN_EMAIL is configured, preserving password & records.
+    """
+    from app.core.config import settings
+    from app.main import sync_super_admin_from_env
+
+    orig_sa_email = settings.SUPER_ADMIN_EMAIL
+    orig_sa_pwd = settings.SUPER_ADMIN_INITIAL_PASSWORD
+    custom_email = f"chief_{uuid.uuid4().hex[:6]}@reexplore.com"
+
+    try:
+        settings.SUPER_ADMIN_EMAIL = custom_email
+        settings.SUPER_ADMIN_INITIAL_PASSWORD = ""
+        sync_super_admin_from_env()
+
+        # Old email must no longer authenticate; new email authenticates with preserved password
+        assert client.post("/api/v1/auth/login", json={"username": "admin@vexplore.com", "password": "AdminPassword@123"}).status_code == 401
+        r_new = client.post("/api/v1/auth/login", json={"username": custom_email, "password": "AdminPassword@123"})
+        assert r_new.status_code == 200
+        tok = r_new.json()["access_token"]
+        me = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {tok}"}).json()
+        assert me["user_type"] == "super_admin"
+    finally:
+        settings.SUPER_ADMIN_EMAIL = "admin@vexplore.com"
+        settings.SUPER_ADMIN_INITIAL_PASSWORD = ""
+        sync_super_admin_from_env()
+        settings.SUPER_ADMIN_EMAIL = orig_sa_email
+        settings.SUPER_ADMIN_INITIAL_PASSWORD = orig_sa_pwd
+

@@ -186,11 +186,13 @@ def ensure_initial_seed():
 
         # 4. Default users ONLY when database has no users yet (preserves existing Super Admin credentials)
         if db.query(User).count() == 0:
+            init_sa_email = (settings.SUPER_ADMIN_EMAIL or "admin@vexplore.com").strip().lower()
+            init_sa_pwd = (settings.SUPER_ADMIN_INITIAL_PASSWORD or "AdminPassword@123").strip()
             admin_user = User(
-                email="admin@vexplore.com",
+                email=init_sa_email,
                 full_name="V-Explore Super Admin",
                 user_type="super_admin",
-                hashed_password=get_password_hash("AdminPassword@123"),
+                hashed_password=get_password_hash(init_sa_pwd),
                 is_active=True,
             )
             db.add(admin_user)
@@ -212,7 +214,52 @@ def ensure_initial_seed():
         db.close()
 
 
+def sync_super_admin_from_env():
+    """
+    If SUPER_ADMIN_EMAIL is configured in .env, completely replace the active Super Admin
+    email in the database (for login, trip access, and approval notifications) while
+    preserving the existing password hash and all trip/approval records.
+    """
+    target_email = (settings.SUPER_ADMIN_EMAIL or "").strip().lower()
+    if not target_email:
+        return
+
+    from sqlalchemy import func
+    from app.models.user import User
+
+    db = SessionLocal()
+    try:
+        current_admins = db.query(User).filter(User.user_type == "super_admin").order_by(User.id.asc()).all()
+        existing_target = db.query(User).filter(func.lower(User.email) == target_email).first()
+
+        if existing_target:
+            existing_target.user_type = "super_admin"
+            existing_target.is_active = True
+            for admin in current_admins:
+                if admin.id != existing_target.id:
+                    admin.user_type = "operator"
+        elif current_admins:
+            primary_admin = current_admins[0]
+            if primary_admin.email.strip().lower() != target_email:
+                primary_admin.email = target_email
+                init_pwd = (settings.SUPER_ADMIN_INITIAL_PASSWORD or "").strip()
+                if init_pwd:
+                    from app.core.security import get_password_hash
+                    primary_admin.hashed_password = get_password_hash(init_pwd)
+            primary_admin.is_active = True
+            for extra in current_admins[1:]:
+                extra.user_type = "operator"
+
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        print(f"Super Admin sync notice: {e}")
+    finally:
+        db.close()
+
+
 ensure_initial_seed()
+sync_super_admin_from_env()
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
