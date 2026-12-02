@@ -425,8 +425,9 @@ export default function Step11CostSummary({ trip, canEditTrip = true, hasEditPer
                     <div className="inline-flex items-center bg-slate-100 p-0.5 rounded-lg text-xs mt-1.5 border border-slate-200">
                       <button
                         type="button"
+                        disabled={!canEditTrip}
                         onClick={() => handleMarginTypeToggle('percentage')}
-                        className={`px-2.5 py-0.5 rounded-md font-bold transition-all cursor-pointer ${
+                        className={`px-2.5 py-0.5 rounded-md font-bold transition-all cursor-pointer disabled:cursor-not-allowed ${
                           marginType === 'percentage'
                             ? 'bg-[#FACC15] text-[#854D0E] shadow-2xs'
                             : 'text-slate-500 hover:text-slate-800'
@@ -436,8 +437,9 @@ export default function Step11CostSummary({ trip, canEditTrip = true, hasEditPer
                       </button>
                       <button
                         type="button"
+                        disabled={!canEditTrip}
                         onClick={() => handleMarginTypeToggle('amount')}
-                        className={`px-2.5 py-0.5 rounded-md font-bold transition-all cursor-pointer ${
+                        className={`px-2.5 py-0.5 rounded-md font-bold transition-all cursor-pointer disabled:cursor-not-allowed ${
                           marginType === 'amount'
                             ? 'bg-[#FACC15] text-[#854D0E] shadow-2xs'
                             : 'text-slate-500 hover:text-slate-800'
@@ -678,8 +680,9 @@ export default function Step11CostSummary({ trip, canEditTrip = true, hasEditPer
                       <div className="inline-flex items-center bg-slate-100 p-0.5 rounded-lg text-xs mt-1.5 border border-slate-200">
                         <button
                           type="button"
+                          disabled={!canEditTrip}
                           onClick={() => handleTcsTypeToggle('percentage')}
-                          className={`px-2 py-0.5 rounded-md font-bold transition-all cursor-pointer ${
+                          className={`px-2 py-0.5 rounded-md font-bold transition-all cursor-pointer disabled:cursor-not-allowed ${
                             tcsType === 'percentage'
                               ? 'bg-[#FACC15] text-[#854D0E] shadow-2xs'
                               : 'text-slate-500 hover:text-slate-800'
@@ -689,8 +692,9 @@ export default function Step11CostSummary({ trip, canEditTrip = true, hasEditPer
                         </button>
                         <button
                           type="button"
+                          disabled={!canEditTrip}
                           onClick={() => handleTcsTypeToggle('amount')}
-                          className={`px-2 py-0.5 rounded-md font-bold transition-all cursor-pointer ${
+                          className={`px-2 py-0.5 rounded-md font-bold transition-all cursor-pointer disabled:cursor-not-allowed ${
                             tcsType === 'amount'
                               ? 'bg-[#FACC15] text-[#854D0E] shadow-2xs'
                               : 'text-slate-500 hover:text-slate-800'

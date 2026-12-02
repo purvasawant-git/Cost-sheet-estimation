@@ -13,6 +13,7 @@ import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import {
   ArrowLeft,
+  ArrowRight,
   AlertTriangle,
   Lock,
   CheckCircle2,
@@ -21,7 +22,8 @@ import {
   UserPlus,
   X,
   ShieldCheck,
-  Users
+  Users,
+  FileSpreadsheet
 } from 'lucide-react';
 
 export default function TripEditor({ tripId, initialStep = 1, onBackToList }) {
@@ -77,6 +79,25 @@ export default function TripEditor({ tripId, initialStep = 1, onBackToList }) {
   const hasEditPermission = isSuperAdmin || Boolean(trip?.edit_accesses?.some(a => a.user_id === user?.id));
   const isLockedPending = !isSuperAdmin && trip?.status === 'Pending Approval';
   const canEditTrip = hasEditPermission && !isLockedPending;
+
+  const handleDownloadExcel = () => {
+    if (!trip?.id) return;
+    const url = api.getExcelDownloadUrl(trip.id);
+    const token = localStorage.getItem('vexplore_token');
+    fetch(url, {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+      .then(res => res.blob())
+      .then(blob => {
+        const link = document.createElement('a');
+        link.href = window.URL.createObjectURL(blob);
+        link.download = `V-Explore_Cost_Sheet_${(trip?.trip_name || 'Trip').replace(/\s+/g, '_')}_${trip.id}.xlsx`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      })
+      .catch(err => alert("Error downloading Excel: " + err.message));
+  };
 
   const handleStep1Update = async (fields) => {
     if (!canEditTrip) {
@@ -384,78 +405,120 @@ export default function TripEditor({ tripId, initialStep = 1, onBackToList }) {
         />
 
         {/* Right Dynamic Step View */}
-        <div className="flex-1 w-full">
-          {currentStep === 1 && (
-            <Step1Classification
-              trip={trip}
-              categories={categories}
-              types={types}
-              onUpdate={handleStep1Update}
-              onNext={() => setCurrentStep(2)}
-            />
+        <div className="flex-1 w-full space-y-4">
+          {!canEditTrip && currentStep < 9 && (
+            <div className="bg-white rounded-2xl border border-[#EEE9DF] px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+              <span className="text-xs font-bold text-slate-600">
+                Step {currentStep} of 9 · Read-Only Preview
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleDownloadExcel}
+                  className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-[#FACC15]" />
+                  <span>Excel (.xlsx)</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={currentStep <= 1}
+                  onClick={() => setCurrentStep(Math.max(1, currentStep - 1))}
+                  className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-xl border border-slate-200 text-slate-700 disabled:opacity-40 hover:bg-slate-50 font-bold text-xs cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Previous</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCurrentStep(Math.min(9, currentStep + 1))}
+                  className="inline-flex items-center space-x-1 px-3.5 py-1.5 rounded-xl bg-[#FACC15] hover:bg-[#EAB308] text-[#854D0E] font-bold text-xs cursor-pointer"
+                >
+                  <span>Next Step</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
           )}
 
-          {currentStep === 2 && (
-            <Step3Participants
-              trip={trip}
-              onSave={(data) => handleSaveStep(2, data)}
-              onNext={() => setCurrentStep(3)}
-              onPrev={() => setCurrentStep(1)}
-            />
-          )}
+          {currentStep < 9 && (
+            <fieldset
+              disabled={!canEditTrip}
+              className={!canEditTrip ? 'min-w-0 opacity-90 select-none [&_input:disabled]:bg-slate-50 [&_input:disabled]:text-slate-500 [&_input:disabled]:cursor-not-allowed [&_select:disabled]:bg-slate-50 [&_select:disabled]:text-slate-500 [&_select:disabled]:cursor-not-allowed [&_textarea:disabled]:bg-slate-50 [&_textarea:disabled]:text-slate-500 [&_button:disabled]:cursor-not-allowed' : 'min-w-0'}
+            >
+              {currentStep === 1 && (
+                <Step1Classification
+                  trip={trip}
+                  categories={categories}
+                  types={types}
+                  onUpdate={handleStep1Update}
+                  onNext={() => setCurrentStep(2)}
+                />
+              )}
 
-          {currentStep === 3 && (
-            <Step5Accommodation
-              trip={trip}
-              onSave={(data) => handleSaveStep(3, data)}
-              onNext={() => setCurrentStep(4)}
-              onPrev={() => setCurrentStep(2)}
-            />
-          )}
+              {currentStep === 2 && (
+                <Step3Participants
+                  trip={trip}
+                  onSave={(data) => handleSaveStep(2, data)}
+                  onNext={() => setCurrentStep(3)}
+                  onPrev={() => setCurrentStep(1)}
+                />
+              )}
 
-          {currentStep === 4 && (
-            <Step4Travel
-              trip={trip}
-              onSave={(data) => handleSaveStep(4, data)}
-              onNext={() => setCurrentStep(5)}
-              onPrev={() => setCurrentStep(3)}
-            />
-          )}
+              {currentStep === 3 && (
+                <Step5Accommodation
+                  trip={trip}
+                  onSave={(data) => handleSaveStep(3, data)}
+                  onNext={() => setCurrentStep(4)}
+                  onPrev={() => setCurrentStep(2)}
+                />
+              )}
 
-          {currentStep === 5 && (
-            <Step6Meals
-              trip={trip}
-              onSave={(data) => handleSaveStep(5, data)}
-              onNext={() => setCurrentStep(6)}
-              onPrev={() => setCurrentStep(4)}
-            />
-          )}
+              {currentStep === 4 && (
+                <Step4Travel
+                  trip={trip}
+                  onSave={(data) => handleSaveStep(4, data)}
+                  onNext={() => setCurrentStep(5)}
+                  onPrev={() => setCurrentStep(3)}
+                />
+              )}
 
-          {currentStep === 6 && (
-            <Step7Activities
-              trip={trip}
-              onSave={(data) => handleSaveStep(6, data)}
-              onNext={() => setCurrentStep(7)}
-              onPrev={() => setCurrentStep(5)}
-            />
-          )}
+              {currentStep === 5 && (
+                <Step6Meals
+                  trip={trip}
+                  onSave={(data) => handleSaveStep(5, data)}
+                  onNext={() => setCurrentStep(6)}
+                  onPrev={() => setCurrentStep(4)}
+                />
+              )}
 
-          {currentStep === 7 && (
-            <Step8VisaInsurance
-              trip={trip}
-              onSave={(data) => handleSaveStep(7, data)}
-              onNext={() => setCurrentStep(8)}
-              onPrev={() => setCurrentStep(6)}
-            />
-          )}
+              {currentStep === 6 && (
+                <Step7Activities
+                  trip={trip}
+                  onSave={(data) => handleSaveStep(6, data)}
+                  onNext={() => setCurrentStep(7)}
+                  onPrev={() => setCurrentStep(5)}
+                />
+              )}
 
-          {currentStep === 8 && (
-            <Step10Overheads
-              trip={trip}
-              onSave={(data) => handleSaveStep(8, data)}
-              onNext={() => setCurrentStep(9)}
-              onPrev={() => setCurrentStep(7)}
-            />
+              {currentStep === 7 && (
+                <Step8VisaInsurance
+                  trip={trip}
+                  onSave={(data) => handleSaveStep(7, data)}
+                  onNext={() => setCurrentStep(8)}
+                  onPrev={() => setCurrentStep(6)}
+                />
+              )}
+
+              {currentStep === 8 && (
+                <Step10Overheads
+                  trip={trip}
+                  onSave={(data) => handleSaveStep(8, data)}
+                  onNext={() => setCurrentStep(9)}
+                  onPrev={() => setCurrentStep(7)}
+                />
+              )}
+            </fieldset>
           )}
 
           {currentStep === 9 && (
