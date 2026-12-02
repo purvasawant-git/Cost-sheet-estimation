@@ -6,6 +6,7 @@ from app.core.access import is_super_admin, can_edit_trip
 from app.models.trip import Trip, TripApproval
 from app.models.user import User
 from app.services.audit_service import create_audit_log
+from app.services.cost_calculator import calculate_trip_costs
 from app.services.email_service import (
     send_pending_review_alert,
     send_changes_requested_alert,
@@ -147,10 +148,58 @@ def record_approval_action(
     )
 
     # Automated Emails (failures logged safely inside email_service without losing approval state)
-    grand_total = float(trip.cost_summary.grand_total if trip.cost_summary and trip.cost_summary.grand_total else 0.0)
+    costs = calculate_trip_costs(trip)
+    currency = trip.basic_info.currency if trip.basic_info and trip.basic_info.currency else "INR"
+    direct_costs_inr = (
+        float(costs["subtotal"]) - float(costs["overheads_cost"])
+        if currency != "INR"
+        else float(costs["total_direct_costs"])
+    )
+    type_name = ""
+    if getattr(trip, "trip_type", None) and getattr(trip.trip_type, "name", None):
+        type_name = trip.trip_type.name
+    elif getattr(trip, "type", None) and getattr(trip.type, "name", None):
+        type_name = trip.type.name
+    is_institute = "commercial" not in type_name.lower() and "fit" not in type_name.lower() and getattr(trip, "type_id", None) not in [2, 3]
+    is_domestic = bool(
+        (trip.category and "domestic" in (trip.category.name or "").lower())
+        or getattr(trip, "category_id", None) == 1
+    )
+    grand_total = float(costs["grand_total"])
     destination = trip.basic_info.primary_destination if trip.basic_info and trip.basic_info.primary_destination else ""
     duration_text = f"{trip.duration_nights or 0} Nights / {trip.duration_days or 1} Days"
     timestamp_str = now.strftime("%Y-%m-%d %H:%M UTC")
+
+    trip_meta = {
+        "category_name": trip.category.name if trip.category else ("Domestic" if is_domestic else "International"),
+        "trip_type_name": type_name or ("Institute Trip" if is_institute else "Commercial / FIT"),
+        "is_dmc": bool(trip.is_dmc),
+        "is_institute": is_institute,
+        "destination": destination,
+        "duration_text": duration_text,
+        "currency": currency,
+        "exchange_rate": float(trip.basic_info.exchange_rate) if trip.basic_info and trip.basic_info.exchange_rate else 1.0,
+        "paying_count": int(costs["payable_count"] or 0),
+    }
+    financial_summary = {
+        "direct_costs_inr": direct_costs_inr,
+        "overheads_cost": float(costs["overheads_cost"]),
+        "subtotal": float(costs["subtotal"]),
+        "margin_percentage": float(costs["margin_percentage"]),
+        "margin_amount": float(costs["margin_amount"]),
+        "total_before_tax": float(costs["total_before_tax"]),
+        "gst_percentage": float(costs["gst_percentage"]),
+        "gst_amount": float(costs["gst_amount"]),
+        "tcs_percentage": float(costs["tcs_percentage"]),
+        "tcs_amount": float(costs["tcs_amount"]),
+        "grand_total": grand_total,
+        "paying_count": int(costs["payable_count"] or 0),
+        "cost_per_pax_before_tax": float(costs["cost_per_payable_pax_before_tax"]),
+        "cost_per_pax_after_tax": float(costs["cost_per_payable_pax_after_tax"]),
+        "net_profit": float(costs["net_profit"]),
+        "is_institute": is_institute,
+        "is_domestic": is_domestic,
+    }
 
     if normalized_action == "Pending Approval":
         super_admins = db.query(User).filter(User.user_type == "super_admin", User.is_active == True).all()
@@ -170,6 +219,8 @@ def record_approval_action(
                 destination=destination,
                 duration_text=duration_text,
                 submitted_at_str=timestamp_str,
+                trip_meta=trip_meta,
+                financial_summary=financial_summary,
             )
 
     elif normalized_action == "Changes Requested" and notify_operator and notify_operator.email:
@@ -180,6 +231,9 @@ def record_approval_action(
             approver_name=user.full_name,
             comment=clean_comment or "",
             reviewed_at_str=timestamp_str,
+            grand_total=grand_total,
+            trip_meta=trip_meta,
+            financial_summary=financial_summary,
         )
 
     elif normalized_action == "Approved" and notify_operator and notify_operator.email:
@@ -190,6 +244,8 @@ def record_approval_action(
             approver_name=user.full_name,
             grand_total=grand_total,
             reviewed_at_str=timestamp_str,
+            trip_meta=trip_meta,
+            financial_summary=financial_summary,
         )
 
     return approval
