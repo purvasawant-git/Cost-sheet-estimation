@@ -208,21 +208,16 @@ export default function Step1Classification({ trip, categories, types, onUpdate,
         </div>
 
         {/* DMC Trip Option */}
-        <div className="md:col-span-2 bg-[#FEF9EE] rounded-2xl p-4 border border-[#F2E8D5] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center space-x-2">
-              <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                DMC Trip (Destination Management Company)
-              </span>
-              {formData.is_dmc && (
-                <span className="px-2.5 py-0.5 rounded-full bg-[#FACC15] text-[#854D0E] font-bold text-[10px] shadow-2xs">
-                  DMC Mode Active
-                </span>
-              )}
-            </div>
-            <span className="text-xs text-slate-500 font-normal block mt-1">
-              Select DMC if accommodation is budgeted per person across all passengers (fixed pax rate without complex room breakdown).
+        <div className="md:col-span-2 bg-[#FEF9EE] rounded-2xl px-4 py-2.5 border border-[#F2E8D5] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center space-x-2">
+            <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+              DMC Trip (Destination Management Company)
             </span>
+            {formData.is_dmc && (
+              <span className="px-2.5 py-0.5 rounded-full bg-[#FACC15] text-[#854D0E] font-bold text-[10px] shadow-2xs">
+                DMC Mode Active
+              </span>
+            )}
           </div>
 
           <div className="flex items-center space-x-1.5 bg-white p-1 rounded-2xl border border-amber-200/80 shrink-0">

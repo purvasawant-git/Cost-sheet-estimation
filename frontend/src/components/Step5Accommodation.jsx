@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowRight, ArrowLeft, Plus, Trash2, Bed, Moon, Utensils } from 'lucide-react';
+import { ArrowRight, ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { api } from '../api/client';
 import { getCurrencySymbol } from '../utils/currencies';
 
@@ -597,6 +597,14 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+          {!isDmc && !isSynchronized && accommodations.length > 0 && (
+            <span
+              title={`Combined hotel nights (${totalHotelNights}N) ${totalHotelNights < tripNights ? 'is less than' : 'exceeds'} the trip duration (${tripNights}N calculated from travel dates).`}
+              className="px-2.5 py-1 rounded-full bg-red-100 text-red-700 border border-red-200 font-bold text-[11px] whitespace-nowrap"
+            >
+              Allocation Alert: {tripNights - totalHotelNights > 0 ? `${tripNights - totalHotelNights}N Remaining` : `${totalHotelNights - tripNights}N Excess`}
+            </span>
+          )}
           {currency !== 'INR' && (
             <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 text-xs">
               <span className="text-[10px] font-bold text-slate-500 uppercase px-2">Cost In:</span>
@@ -671,8 +679,7 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
         <div className="flex flex-wrap items-center justify-between bg-amber-50/70 px-3.5 py-2 rounded-xl border border-amber-200 text-xs gap-2">
           {/* Left: PNC Room Requirement from Participants Tab */}
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center space-x-1.5 font-bold text-amber-900">
-              <Bed className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+            <div className="font-bold text-amber-900">
               <span>PNC Room Requirement:</span>
             </div>
             {roomCalc && (
@@ -703,8 +710,7 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
 
           {/* Right: Hotel Nights Tally & Sync Status */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center space-x-1">
-              <Moon className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+            <div>
               <span className="font-bold text-slate-700">
                 {tripNights}N ({tripDays}D):
               </span>
@@ -727,21 +733,6 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
               </span>
             )}
           </div>
-        </div>
-      )}
-
-      {/* Unsynchronized Alert Banner (Only for Non-DMC room planning) */}
-      {!isDmc && !isSynchronized && accommodations.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 shadow-2xs">
-          <div className="flex items-center space-x-2">
-            <span className="font-bold text-amber-800">⚠ Allocation Alert:</span>
-            <span>
-              Combined hotel nights ({totalHotelNights}N) {totalHotelNights < tripNights ? `is less than` : `exceeds`} the trip duration ({tripNights}N calculated from travel dates).
-            </span>
-          </div>
-          <span className="font-bold text-amber-800 bg-amber-100/80 px-2.5 py-0.5 rounded-lg border border-amber-300/80">
-            {tripNights - totalHotelNights > 0 ? `${tripNights - totalHotelNights}N Remaining to Allocate` : `${totalHotelNights - tripNights}N Excess`}
-          </span>
         </div>
       )}
 
@@ -847,7 +838,6 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
 
                     {/* Number of Nights */}
                     <div className="flex items-center space-x-1.5">
-                      <Moon className="w-3.5 h-3.5 text-slate-400" />
                       <span className="text-xs font-semibold text-slate-400">Nights:</span>
                       <input
                         type="number"
@@ -861,9 +851,8 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
 
                     {/* Meal Included Toggle */}
                     <div className="flex items-center space-x-2">
-                      <span className="text-xs font-semibold text-slate-600 flex items-center space-x-1">
-                        <Utensils className="w-3.5 h-3.5 text-amber-700" />
-                        <span>Meal</span>
+                      <span className="text-xs font-semibold text-slate-600">
+                        Meal
                       </span>
                       <button
                         type="button"
