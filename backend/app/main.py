@@ -292,11 +292,17 @@ if os.path.exists(static_dir):
     if os.path.exists(assets_dir):
         app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
 
+    _NO_CACHE_HEADERS = {
+        "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+        "Pragma": "no-cache",
+        "Expires": "0",
+    }
+
     @app.get("/")
     def serve_frontend_root():
         index_file = os.path.join(static_dir, "index.html")
         if os.path.exists(index_file):
-            return FileResponse(index_file)
+            return FileResponse(index_file, headers=_NO_CACHE_HEADERS)
         return {"message": "V-Explore Travel Cost Sheet API is online"}
 
     @app.get("/{catchall:path}")
@@ -305,10 +311,11 @@ if os.path.exists(static_dir):
             return {"error": "Not found"}
         file_path = os.path.join(static_dir, catchall)
         if os.path.exists(file_path) and os.path.isfile(file_path):
-            return FileResponse(file_path)
+            headers = _NO_CACHE_HEADERS if catchall.endswith("index.html") else None
+            return FileResponse(file_path, headers=headers)
         index_file = os.path.join(static_dir, "index.html")
         if os.path.exists(index_file):
-            return FileResponse(index_file)
+            return FileResponse(index_file, headers=_NO_CACHE_HEADERS)
         return {"message": "V-Explore API Running"}
 else:
     @app.get("/")

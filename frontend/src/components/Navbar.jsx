@@ -105,9 +105,20 @@ export default function Navbar({ activeView, setActiveView, onNewTrip }) {
               <button
                 onClick={() => {
                   setDropdownOpen(false);
+                  setActiveView('users');
+                }}
+                className="w-full flex items-center space-x-2 px-3 py-2 text-sm text-[#10264B] hover:bg-[#FAF8F5] rounded-xl transition-all font-medium mb-1 cursor-pointer"
+              >
+                <Users className="w-4 h-4 text-amber-600" />
+                <span>Operators &amp; Create Account</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setDropdownOpen(false);
                   logout();
                 }}
-                className="w-full flex items-center space-x-2 px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-xl transition-all font-medium"
+                className="w-full flex items-center space-x-2 px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-xl transition-all font-medium cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
                 <span>Sign Out</span>
