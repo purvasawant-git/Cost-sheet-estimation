@@ -161,6 +161,7 @@ export default function TripsList({ onSelectTrip, onNewTrip }) {
             const costPerPax = trip.cost_summary?.cost_per_student || 0;
             const grandTotal = trip.cost_summary?.grand_total || 0;
             const canEdit = isSuperAdmin || Boolean(trip.edit_accesses?.some(a => a.user_id === user?.id));
+            const createdYear = trip.created_at ? new Date(trip.created_at).getFullYear() : null;
 
             return (
               <div
@@ -189,7 +190,7 @@ export default function TripsList({ onSelectTrip, onNewTrip }) {
                       )}
                     </div>
                     <span className="text-xs text-slate-400 font-medium shrink-0">
-                      {trip.duration_days} Days
+                      {createdYear ? `${createdYear} • ` : ''}{trip.duration_days} Days
                     </span>
                   </div>
 

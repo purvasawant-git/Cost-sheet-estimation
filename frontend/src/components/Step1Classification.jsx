@@ -144,7 +144,7 @@ export default function Step1Classification({ trip, categories, types, onUpdate,
             required
             value={formData.trip_name}
             onChange={(e) => handleChange('trip_name', e.target.value)}
-            placeholder="e.g. Singapore STEM & Science Discovery Tour"
+            placeholder="e.g. Germany BSSA - 2025 TRIP"
             className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
           />
         </div>

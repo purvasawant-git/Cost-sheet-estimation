@@ -225,7 +225,7 @@ export default function App() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Singapore STEM & Science Discovery Tour"
+                  placeholder="e.g. Germany BSSA - 2025 TRIP"
                   value={modalForm.trip_name}
                   onChange={(e) => handleModalFieldChange('trip_name', e.target.value)}
                   className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
