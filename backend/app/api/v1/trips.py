@@ -1,15 +1,22 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 from typing import List, Optional
 from datetime import datetime
 from app.core.database import get_db
-from app.core.permissions import get_current_user, require_operator
+from app.core.access import (
+    get_current_user,
+    is_super_admin,
+    can_edit_trip,
+    enforce_trip_edit_access,
+)
 from app.models.user import User
-from app.models.trip import Trip, TripBasicInfo, TripParticipants, TripCostSummary
-from app.schemas.trip import TripOut, TripCreate, TripUpdate
+from app.models.trip import Trip, TripEditAccess, TripBasicInfo, TripParticipants, TripCostSummary
+from app.schemas.trip import TripOut, TripCreate, TripUpdate, TripEditAccessGrant, TripEditAccessOut
 from app.services.audit_service import create_audit_log
 
 router = APIRouter()
+
 
 def compute_duration_from_dates(start_date_str: Optional[str], end_date_str: Optional[str]):
     """Calculate trip duration strictly from start date and end date."""
@@ -24,6 +31,7 @@ def compute_duration_from_dates(start_date_str: Optional[str], end_date_str: Opt
     except Exception:
         return None, None
 
+
 @router.get("/", response_model=List[TripOut])
 def get_trips(
     status_filter: Optional[str] = Query(None, alias="status"),
@@ -31,13 +39,12 @@ def get_trips(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    """
+    Universal trip visibility:
+    Both Super Admin and all Operators can view all trips in the application.
+    Editing privileges are managed per trip via trip_edit_access.
+    """
     query = db.query(Trip)
-
-    # Scoping: Operators strictly see only their own assigned/created cost sheets.
-    # Super Admin sees the company-wide master dashboard.
-    user_roles = [r.name for r in current_user.roles]
-    if "Super Admin" not in user_roles:
-        query = query.filter(Trip.created_by_id == current_user.id)
 
     if status_filter:
         query = query.filter(Trip.status == status_filter)
@@ -58,6 +65,7 @@ def get_trips(
     if dirty:
         db.commit()
     return trips
+
 
 @router.post("/", response_model=TripOut, status_code=status.HTTP_201_CREATED)
 def create_trip(
@@ -89,7 +97,6 @@ def create_trip(
     db.add(trip)
     db.flush()
 
-    # Initialize default associated records with any initial parameters
     basic_info = TripBasicInfo(
         trip_id=trip.id,
         origin_city=trip_in.origin_city or "",
@@ -101,8 +108,17 @@ def create_trip(
     )
     participants = TripParticipants(trip_id=trip.id)
     cost_summary = TripCostSummary(trip_id=trip.id)
-    
     db.add_all([basic_info, participants, cost_summary])
+
+    # Automatically assign editing access to the creator (operators require explicit access row;
+    # adding for creator makes creator visible in edit_accesses list cleanly)
+    if not is_super_admin(current_user):
+        db.add(TripEditAccess(
+            trip_id=trip.id,
+            user_id=current_user.id,
+            granted_by_id=current_user.id
+        ))
+
     db.commit()
     db.refresh(trip)
 
@@ -116,21 +132,20 @@ def create_trip(
     )
     return trip
 
+
 @router.get("/{trip_id}", response_model=TripOut)
 def get_trip(
     trip_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    """
+    Universal trip visibility: any authenticated user (Super Admin or Operator) can view any trip.
+    """
     trip = db.query(Trip).filter(Trip.id == trip_id).first()
     if not trip:
         raise HTTPException(status_code=404, detail="Trip not found")
 
-    user_roles = [r.name for r in current_user.roles]
-    if "Super Admin" not in user_roles and trip.created_by_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Not authorized to access this cost sheet")
-
-    # Authoritative calculation: sync duration from travel dates if present
     if trip.basic_info and trip.basic_info.travel_start_date and trip.basic_info.travel_end_date:
         nights, days = compute_duration_from_dates(trip.basic_info.travel_start_date, trip.basic_info.travel_end_date)
         if nights is not None and (trip.duration_nights != nights or trip.duration_days != days):
@@ -140,6 +155,7 @@ def get_trip(
             db.refresh(trip)
 
     return trip
+
 
 @router.put("/{trip_id}", response_model=TripOut)
 def update_trip(
@@ -152,19 +168,10 @@ def update_trip(
     if not trip:
         raise HTTPException(status_code=404, detail="Trip not found")
 
-    user_roles = [r.name for r in current_user.roles]
-    if "Super Admin" not in user_roles:
-        if trip.created_by_id != current_user.id:
-            raise HTTPException(status_code=403, detail="Not authorized to modify this cost sheet")
-        if trip.status in ["Pending Review", "Approved"]:
-            raise HTTPException(
-                status_code=400,
-                detail=f"This cost sheet is locked in '{trip.status}' status and cannot be edited by operators."
-            )
-        
+    enforce_trip_edit_access(db, trip, current_user, context="Trip Step 1 updated")
+
     update_data = trip_in.model_dump(exclude_unset=True)
 
-    # Strictly enforce: trip duration is determined solely by start date and end date
     has_dates = False
     if trip.basic_info and trip.basic_info.travel_start_date and trip.basic_info.travel_end_date:
         nights_calc, days_calc = compute_duration_from_dates(trip.basic_info.travel_start_date, trip.basic_info.travel_end_date)
@@ -180,7 +187,7 @@ def update_trip(
 
     if not has_dates and trip.duration_nights is not None:
         trip.duration_days = trip.duration_nights + 1
-        
+
     trip.version += 1
     db.commit()
     db.refresh(trip)
@@ -194,6 +201,7 @@ def update_trip(
     )
     return trip
 
+
 @router.delete("/{trip_id}")
 def delete_trip(
     trip_id: int,
@@ -203,11 +211,132 @@ def delete_trip(
     trip = db.query(Trip).filter(Trip.id == trip_id).first()
     if not trip:
         raise HTTPException(status_code=404, detail="Trip not found")
-        
-    user_roles = [r.name for r in current_user.roles]
-    if "Super Admin" not in user_roles and trip.created_by_id != current_user.id:
+
+    if not can_edit_trip(db, trip, current_user):
         raise HTTPException(status_code=403, detail="Not authorized to delete this trip")
-        
+
+    deleted_name = trip.trip_name
     db.delete(trip)
     db.commit()
+
+    create_audit_log(
+        db=db,
+        action="Trip Deleted",
+        entity_type="Trip",
+        entity_id=trip_id,
+        user_id=current_user.id,
+        changes={"trip_name": deleted_name}
+    )
     return {"message": "Trip deleted successfully"}
+
+
+# -----------------------------------------------------------------------------
+# Trip-Level Editing Access Assignment (Email-ID Based)
+# -----------------------------------------------------------------------------
+
+@router.get("/{trip_id}/access", response_model=List[TripEditAccessOut])
+def get_trip_edit_access(
+    trip_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    trip = db.query(Trip).filter(Trip.id == trip_id).first()
+    if not trip:
+        raise HTTPException(status_code=404, detail="Trip not found")
+    return db.query(TripEditAccess).filter(TripEditAccess.trip_id == trip.id).all()
+
+
+@router.post("/{trip_id}/access", response_model=List[TripEditAccessOut])
+def grant_trip_edit_access(
+    trip_id: int,
+    payload: TripEditAccessGrant,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    trip = db.query(Trip).filter(Trip.id == trip_id).first()
+    if not trip:
+        raise HTTPException(status_code=404, detail="Trip not found")
+
+    if not can_edit_trip(db, trip, current_user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only Super Admin or operators with editing access can manage trip editing assignments."
+        )
+
+    normalized_email = (payload.email or "").strip().lower()
+    if not normalized_email:
+        raise HTTPException(status_code=400, detail="Please enter an operator email address.")
+
+    target_user = db.query(User).filter(func.lower(User.email) == normalized_email).first()
+    if not target_user:
+        raise HTTPException(status_code=404, detail=f"No registered user found with email '{payload.email.strip()}'.")
+    if not target_user.is_active:
+        raise HTTPException(status_code=400, detail=f"User '{target_user.email}' is currently inactive.")
+    if is_super_admin(target_user):
+        raise HTTPException(status_code=400, detail="Super Admin always has editing access to every trip automatically.")
+
+    existing = db.query(TripEditAccess).filter(
+        TripEditAccess.trip_id == trip.id,
+        TripEditAccess.user_id == target_user.id
+    ).first()
+    if existing:
+        raise HTTPException(status_code=400, detail=f"{target_user.email} already has editing access to this trip.")
+
+    entry = TripEditAccess(
+        trip_id=trip.id,
+        user_id=target_user.id,
+        granted_by_id=current_user.id
+    )
+    db.add(entry)
+    db.commit()
+
+    create_audit_log(
+        db=db,
+        action="Trip Edit Access Granted",
+        entity_type="Trip",
+        entity_id=trip.id,
+        user_id=current_user.id,
+        changes={"granted_to_email": target_user.email, "granted_to_user_id": target_user.id}
+    )
+
+    return db.query(TripEditAccess).filter(TripEditAccess.trip_id == trip.id).all()
+
+
+@router.delete("/{trip_id}/access/{target_user_id}", response_model=List[TripEditAccessOut])
+def revoke_trip_edit_access(
+    trip_id: int,
+    target_user_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    trip = db.query(Trip).filter(Trip.id == trip_id).first()
+    if not trip:
+        raise HTTPException(status_code=404, detail="Trip not found")
+
+    if not can_edit_trip(db, trip, current_user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only Super Admin or operators with editing access can manage trip editing assignments."
+        )
+
+    entry = db.query(TripEditAccess).filter(
+        TripEditAccess.trip_id == trip.id,
+        TripEditAccess.user_id == target_user_id
+    ).first()
+    if not entry:
+        raise HTTPException(status_code=404, detail="Editing access assignment not found.")
+
+    revoked_email = entry.user.email if entry.user else str(target_user_id)
+    db.delete(entry)
+    db.commit()
+
+    create_audit_log(
+        db=db,
+        action="Trip Edit Access Revoked",
+        entity_type="Trip",
+        entity_id=trip.id,
+        user_id=current_user.id,
+        changes={"revoked_email": revoked_email, "revoked_user_id": target_user_id}
+    )
+
+    return db.query(TripEditAccess).filter(TripEditAccess.trip_id == trip.id).all()

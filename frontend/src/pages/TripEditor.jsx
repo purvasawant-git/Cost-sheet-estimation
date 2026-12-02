@@ -11,11 +11,22 @@ import Step10Overheads from '../components/Step10Overheads';
 import Step11CostSummary from '../components/Step11CostSummary';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { ArrowLeft, AlertTriangle, Lock, Sparkles, CheckCircle2, MessageSquare, History, ExternalLink, X, Clock, FileText, Activity } from 'lucide-react';
+import {
+  ArrowLeft,
+  AlertTriangle,
+  Lock,
+  CheckCircle2,
+  MessageSquare,
+  Eye,
+  UserPlus,
+  X,
+  ShieldCheck,
+  Users
+} from 'lucide-react';
 
-export default function TripEditor({ tripId, onBackToList }) {
+export default function TripEditor({ tripId, initialStep = 1, onBackToList }) {
   const { user, isSuperAdmin } = useAuth();
-  const [currentStep, setCurrentStep] = useState(1);
+  const [currentStep, setCurrentStep] = useState(initialStep || 1);
   const [trip, setTrip] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -23,6 +34,15 @@ export default function TripEditor({ tripId, onBackToList }) {
   const [categories, setCategories] = useState([]);
   const [types, setTypes] = useState([]);
   const [planningModes, setPlanningModes] = useState([]);
+
+  // Trip-level Editing Access state
+  const [accessEmail, setAccessEmail] = useState('');
+  const [accessError, setAccessError] = useState(null);
+  const [accessBusy, setAccessBusy] = useState(false);
+
+  useEffect(() => {
+    setCurrentStep(initialStep || 1);
+  }, [tripId, initialStep]);
 
   const loadTripData = async () => {
     try {
@@ -54,7 +74,14 @@ export default function TripEditor({ tripId, onBackToList }) {
     loadTripData();
   }, [tripId]);
 
+  const hasEditPermission = isSuperAdmin || Boolean(trip?.edit_accesses?.some(a => a.user_id === user?.id));
+  const isLockedPending = !isSuperAdmin && trip?.status === 'Pending Approval';
+  const canEditTrip = hasEditPermission && !isLockedPending;
+
   const handleStep1Update = async (fields) => {
+    if (!canEditTrip) {
+      return;
+    }
     try {
       const { basic_info, ...baseFields } = fields;
       const updatedBase = await api.updateTripBase(trip.id, baseFields);
@@ -70,16 +97,19 @@ export default function TripEditor({ tripId, onBackToList }) {
   };
 
   const handleSaveStep = async (stepNumber, data) => {
+    if (!canEditTrip) {
+      return;
+    }
     try {
       let updated;
       switch (stepNumber) {
         case 2: // Participants
           updated = await api.updateParticipants(trip.id, data);
           break;
-        case 3: // Accommodation (moved before travel!)
+        case 3: // Accommodation
           updated = await api.updateAccommodations(trip.id, data);
           break;
-        case 4: // Travel (moved after accommodation!)
+        case 4: // Travel
           updated = await api.updateTravelSegments(trip.id, data);
           break;
         case 5: // Meals
@@ -88,7 +118,7 @@ export default function TripEditor({ tripId, onBackToList }) {
         case 6: // Activities
           updated = await api.updateActivities(trip.id, data);
           break;
-        case 7: { // Visa / Insurance
+        case 7: { // Insurance / Visa
           const visaItems = (data || []).filter(d => d.req_type !== 'insurance').map(d => ({
             country: d.name || 'Visa',
             per_person_cost: parseFloat(d.per_person_cost) || 0,
@@ -123,17 +153,48 @@ export default function TripEditor({ tripId, onBackToList }) {
     }
   };
 
+  const handleGrantAccess = async (e) => {
+    e.preventDefault();
+    if (!accessEmail.trim()) return;
+    setAccessError(null);
+    setAccessBusy(true);
+    try {
+      const updatedList = await api.grantTripAccess(trip.id, accessEmail.trim());
+      setTrip(prev => ({ ...prev, edit_accesses: updatedList }));
+      setAccessEmail('');
+    } catch (err) {
+      setAccessError(err.message || 'Unable to grant access.');
+    } finally {
+      setAccessBusy(false);
+    }
+  };
+
+  const handleRevokeAccess = async (targetUserId, targetEmail) => {
+    if (!confirm(`Remove editing access for ${targetEmail}? They will revert to view-only access.`)) {
+      return;
+    }
+    setAccessError(null);
+    setAccessBusy(true);
+    try {
+      const updatedList = await api.revokeTripAccess(trip.id, targetUserId);
+      setTrip(prev => ({ ...prev, edit_accesses: updatedList }));
+    } catch (err) {
+      setAccessError(err.message || 'Unable to revoke access.');
+    } finally {
+      setAccessBusy(false);
+    }
+  };
+
   if (loading) {
     return <div className="text-center py-20 text-slate-400 text-sm">Loading Cost Sheet Editor...</div>;
   }
 
-  const latestRevision = trip?.approvals?.filter(a => a.action === 'Revision Required').slice(-1)[0];
-  const isLocked = !isSuperAdmin && (trip?.status === 'Pending Review' || trip?.status === 'Approved');
+  const latestChanges = trip?.approvals?.filter(a => a.action === 'Changes Requested').slice(-1)[0];
 
   return (
     <div className="space-y-6">
       
-      {/* Header matching screenshot theme */}
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <button
@@ -148,9 +209,9 @@ export default function TripEditor({ tripId, onBackToList }) {
             {trip?.trip_name || 'Travel Cost Sheet'}
           </h1>
           <p className="text-xs text-slate-500 mt-1 font-medium">
-            {trip?.duration_nights || 0} Nights / {trip?.duration_days || 1} Days • {trip?.basic_info?.primary_destination || 'Tour'} • Status: <span className="font-bold text-amber-700">{trip?.status}</span>
+            Trip #{trip?.id} • {trip?.duration_nights || 0} Nights / {trip?.duration_days || 1} Days • {trip?.basic_info?.primary_destination || 'Tour'} • Status: <span className="font-bold text-amber-700">{trip?.status}</span>
             {trip?.created_by && (
-              <span className="ml-2 text-slate-400">· Created by <strong className="text-slate-700">{trip.created_by.full_name}</strong></span>
+              <span className="ml-2 text-slate-400">· Created by <strong className="text-slate-700">{trip.created_by.full_name}</strong> ({trip.created_by.email})</span>
             )}
           </p>
         </div>
@@ -160,18 +221,18 @@ export default function TripEditor({ tripId, onBackToList }) {
           {trip?.status === 'Approved' && (
             <span className="inline-flex items-center space-x-1.5 px-4 py-1.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold shadow-2xs border border-emerald-300">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
-              <span>APPROVED BY SUPER ADMIN</span>
+              <span>APPROVED</span>
             </span>
           )}
-          {trip?.status === 'Pending Review' && (
+          {trip?.status === 'Pending Approval' && (
             <span className="inline-flex items-center space-x-1.5 px-4 py-1.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold shadow-2xs border border-amber-300 animate-pulse">
-              <span>PENDING SUPER ADMIN REVIEW</span>
+              <span>PENDING APPROVAL</span>
             </span>
           )}
-          {trip?.status === 'Revision Required' && (
-            <span className="inline-flex items-center space-x-1.5 px-4 py-1.5 rounded-full bg-amber-200 text-amber-900 text-xs font-black shadow-2xs border border-amber-400">
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-800" />
-              <span>REVISION REQUIRED</span>
+          {trip?.status === 'Changes Requested' && (
+            <span className="inline-flex items-center space-x-1.5 px-4 py-1.5 rounded-full bg-orange-100 text-orange-900 text-xs font-black shadow-2xs border border-orange-300">
+              <AlertTriangle className="w-3.5 h-3.5 text-orange-700" />
+              <span>CHANGES REQUESTED</span>
             </span>
           )}
           {trip?.status === 'Draft' && (
@@ -182,9 +243,9 @@ export default function TripEditor({ tripId, onBackToList }) {
         </div>
       </div>
 
-      {/* 1. Super Admin Revision Note Alert Banner (Prominently shown if Revision is Required) */}
-      {trip?.status === 'Revision Required' && latestRevision && (
-        <div className="bg-amber-50 border-2 border-amber-300 rounded-3xl p-5 shadow-xs animate-in fade-in duration-200">
+      {/* Super Admin Change Request Alert Banner */}
+      {trip?.status === 'Changes Requested' && latestChanges && (
+        <div className="bg-amber-50 border-2 border-amber-300 rounded-3xl p-5 shadow-xs">
           <div className="flex items-start space-x-3.5">
             <div className="w-9 h-9 rounded-2xl bg-[#FACC15] flex items-center justify-center text-slate-900 shrink-0 shadow-2xs">
               <MessageSquare className="w-5 h-5" />
@@ -192,38 +253,131 @@ export default function TripEditor({ tripId, onBackToList }) {
             <div className="space-y-1.5 flex-1">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-bold text-amber-950 text-sm tracking-tight">
-                  Super Admin Revision Note
+                  Super Admin Change Request
                 </span>
                 <span className="text-xs text-amber-800/80 font-medium">
-                  From: <strong>{latestRevision.approver?.full_name || 'Super Admin'}</strong> on {new Date(latestRevision.created_at).toLocaleString()}
+                  From: <strong>{latestChanges.reviewed_by?.full_name || latestChanges.approver?.full_name || 'Super Admin'}</strong> on {new Date(latestChanges.reviewed_at || latestChanges.created_at).toLocaleString()}
                 </span>
               </div>
               <p className="text-xs sm:text-sm text-amber-900 font-medium bg-white/80 p-3.5 rounded-2xl border border-amber-200/80 shadow-2xs">
-                "{latestRevision.comment || 'Please review parameters and revise calculations as discussed.'}"
+                "{latestChanges.comment || 'Please review parameters and revise calculations.'}"
               </p>
-              <p className="text-[11px] text-amber-800 font-medium">
-                Editing is unlocked. Once your adjustments are complete, go to Step 9 and click <strong>'Resubmit for Approval'</strong>.
-              </p>
+              {hasEditPermission && (
+                <p className="text-[11px] text-amber-800 font-medium">
+                  Editing is unlocked. Once your adjustments are complete, go to Step 9 and click <strong>'Request Approval'</strong>.
+                </p>
+              )}
             </div>
           </div>
         </div>
       )}
 
-      {/* 2. Read-Only Lock Banner for Operators */}
-      {isLocked && (
+      {/* View-Only Banner (for Operators without Editing Access) */}
+      {!hasEditPermission && (
+        <div className="bg-blue-50 border border-blue-200 rounded-2xl px-4 py-3 text-xs font-semibold text-blue-900 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center space-x-2">
+            <Eye className="w-4 h-4 text-blue-700 shrink-0" />
+            <span>View-Only Mode: You can view all steps and download the cost sheet, but editing access has not been granted for your account.</span>
+          </div>
+          <span className="text-[11px] text-blue-700 font-medium">Ask the creator or Super Admin to add your email</span>
+        </div>
+      )}
+
+      {/* Pending Approval Lock Banner for Assigned Operators */}
+      {hasEditPermission && isLockedPending && (
         <div className="bg-slate-100 border border-slate-300 rounded-2xl px-4 py-2.5 text-xs font-semibold text-slate-700 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center space-x-2">
             <Lock className="w-4 h-4 text-slate-500 shrink-0" />
-            <span>Cost sheet is locked in <strong>{trip?.status}</strong> state (Read-Only for Operators).</span>
+            <span>Cost sheet is currently <strong>Pending Approval</strong> and locked while awaiting Super Admin review.</span>
           </div>
-          <span className="text-[11px] text-slate-500 font-medium">Super Admin final review in effect</span>
+          <span className="text-[11px] text-slate-500 font-medium">Super Admin approval pending</span>
         </div>
       )}
+
+      {/* Simple Email-ID Based Trip Editing Access Box */}
+      <div className="bg-white rounded-3xl border border-[#EEE9DF] p-5 shadow-xs space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center space-x-2">
+            <Users className="w-4 h-4 text-[#10264B]" />
+            <h3 className="font-bold text-sm text-[#10264B]">Editing Access</h3>
+            <span className="text-[11px] text-slate-500">
+              (All other operators have view-only access)
+            </span>
+          </div>
+          <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full bg-[#FEF3C7] text-[#92400E] text-[11px] font-bold self-start sm:self-auto">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>Super Admin always retains full access</span>
+          </span>
+        </div>
+
+        {/* Assigned Operators List */}
+        <div className="flex flex-wrap gap-2">
+          {(trip?.edit_accesses || []).length === 0 ? (
+            <span className="text-xs text-slate-400 italic">No operators explicitly assigned yet.</span>
+          ) : (
+            (trip?.edit_accesses || []).map((acc) => {
+              const isCreator = acc.user_id === trip?.created_by_id;
+              return (
+                <div
+                  key={acc.id || acc.user_id}
+                  className="inline-flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-[#FAF8F5] border border-[#EEE9DF] text-xs font-medium text-slate-800"
+                >
+                  <span>{acc.user?.email || `User #${acc.user_id}`}</span>
+                  {isCreator && (
+                    <span className="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-bold">
+                      Creator
+                    </span>
+                  )}
+                  {hasEditPermission && (
+                    <button
+                      type="button"
+                      disabled={accessBusy}
+                      onClick={() => handleRevokeAccess(acc.user_id, acc.user?.email || acc.user_id)}
+                      className="text-slate-400 hover:text-red-600 p-0.5 rounded transition-colors cursor-pointer"
+                      title="Remove editing access"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Add Registered Operator Email Form (Super Admin or Operators with edit access) */}
+        {hasEditPermission && (
+          <form onSubmit={handleGrantAccess} className="pt-1 flex flex-col sm:flex-row gap-2">
+            <input
+              type="email"
+              value={accessEmail}
+              onChange={(e) => {
+                setAccessEmail(e.target.value);
+                if (accessError) setAccessError(null);
+              }}
+              placeholder="Paste registered operator email ID (e.g. operator2@reexplore.com)"
+              className="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
+            />
+            <button
+              type="submit"
+              disabled={accessBusy || !accessEmail.trim()}
+              className="inline-flex items-center justify-center space-x-1.5 px-4 py-2 rounded-xl bg-[#FACC15] hover:bg-[#EAB308] disabled:opacity-50 text-[#854D0E] font-bold text-xs shadow-2xs transition-all cursor-pointer shrink-0"
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>{accessBusy ? 'Adding...' : 'Grant Editing Access'}</span>
+            </button>
+          </form>
+        )}
+
+        {accessError && (
+          <p className="text-xs text-red-600 font-medium">{accessError}</p>
+        )}
+      </div>
 
       {/* Main 2-column Layout */}
       <div className="flex flex-col lg:flex-row gap-8 items-start">
         
-        {/* Left 10-step Sidebar Stepper */}
+        {/* Left Sidebar Stepper */}
         <SidebarStepper
           currentStep={currentStep}
           onSelectStep={(step) => setCurrentStep(step)}
@@ -231,7 +385,6 @@ export default function TripEditor({ tripId, onBackToList }) {
 
         {/* Right Dynamic Step View */}
         <div className="flex-1 w-full">
-          {/* Step 1: Redesigned Trip Classification */}
           {currentStep === 1 && (
             <Step1Classification
               trip={trip}
@@ -242,7 +395,6 @@ export default function TripEditor({ tripId, onBackToList }) {
             />
           )}
 
-          {/* Step 2: Participants Demographics & Accommodation allocation */}
           {currentStep === 2 && (
             <Step3Participants
               trip={trip}
@@ -252,7 +404,6 @@ export default function TripEditor({ tripId, onBackToList }) {
             />
           )}
 
-          {/* Step 3: Accommodation (Exchanged placement: Accommodation first!) */}
           {currentStep === 3 && (
             <Step5Accommodation
               trip={trip}
@@ -262,7 +413,6 @@ export default function TripEditor({ tripId, onBackToList }) {
             />
           )}
 
-          {/* Step 4: Travel Logistics (Exchanged placement: Travel after accommodation!) */}
           {currentStep === 4 && (
             <Step4Travel
               trip={trip}
@@ -272,7 +422,6 @@ export default function TripEditor({ tripId, onBackToList }) {
             />
           )}
 
-          {/* Step 5: Meals */}
           {currentStep === 5 && (
             <Step6Meals
               trip={trip}
@@ -282,7 +431,6 @@ export default function TripEditor({ tripId, onBackToList }) {
             />
           )}
 
-          {/* Step 6: Activities */}
           {currentStep === 6 && (
             <Step7Activities
               trip={trip}
@@ -292,7 +440,6 @@ export default function TripEditor({ tripId, onBackToList }) {
             />
           )}
 
-          {/* Step 7: Visa / Insurance */}
           {currentStep === 7 && (
             <Step8VisaInsurance
               trip={trip}
@@ -302,7 +449,6 @@ export default function TripEditor({ tripId, onBackToList }) {
             />
           )}
 
-          {/* Step 8: Overheads */}
           {currentStep === 8 && (
             <Step10Overheads
               trip={trip}
@@ -312,10 +458,11 @@ export default function TripEditor({ tripId, onBackToList }) {
             />
           )}
 
-          {/* Step 9: Cost Summary */}
           {currentStep === 9 && (
             <Step11CostSummary
               trip={trip}
+              canEditTrip={canEditTrip}
+              hasEditPermission={hasEditPermission}
               onUpdateSummary={(data) => handleSaveStep(9, data)}
               onPrev={() => setCurrentStep(8)}
               onRefresh={loadTripData}

@@ -20,7 +20,7 @@ def get_password_hash(password: str) -> str:
 def create_access_token(
     data: Optional[Dict[str, Any]] = None,
     subject: Optional[Union[str, Any]] = None,
-    role: Optional[str] = None,
+    user_type: Optional[str] = None,
     expires_delta: Optional[timedelta] = None
 ) -> str:
     if expires_delta:
@@ -33,8 +33,8 @@ def create_access_token(
         to_encode.update(data)
     if subject:
         to_encode["sub"] = str(subject)
-    if role:
-        to_encode["role"] = role
+    if user_type:
+        to_encode["user_type"] = user_type
         
     to_encode["exp"] = expire
     to_encode["iat"] = datetime.now(timezone.utc)

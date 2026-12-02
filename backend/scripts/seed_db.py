@@ -6,10 +6,11 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.core.database import Base, engine, SessionLocal
 from app.core.security import get_password_hash
-from app.models.user import User, Role
+from app.models.user import User
 from app.models.classification import TripCategory, TripType, PlanningMode
 from app.models.trip import (
     Trip,
+    TripEditAccess,
     TripBasicInfo,
     TripParticipants,
     TripTravelSegment,
@@ -24,52 +25,36 @@ from app.models.trip import (
 from app.services.cost_calculator import calculate_trip_costs
 
 def seed():
-    print("🌱 Initializing and dropping old tables if necessary...")
+    print("🌱 Initializing tables if necessary...")
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
 
-    # 1. Roles
-    roles = {
-        "Super Admin": "Full administrator privileges across the entire system",
-        "Operator": "Trip cost sheet creator and editor",
-        "Senior Manager": "Department approval authority",
-        "Finance Manager": "Commercial and financial signoff authority"
-    }
-    role_objs = {}
-    for r_name, r_desc in roles.items():
-        role = db.query(Role).filter(Role.name == r_name).first()
-        if not role:
-            role = Role(name=r_name, description=r_desc)
-            db.add(role)
-            db.flush()
-        role_objs[r_name] = role
-
-    # 2. Users (Super Admin and Operator)
+    # 1. Users (Super Admin and Operator)
     admin_user = db.query(User).filter(User.email == "admin@vexplore.com").first()
     if not admin_user:
         admin_user = User(
             email="admin@vexplore.com",
             full_name="V-Explore Super Admin",
+            user_type="super_admin",
             hashed_password=get_password_hash("AdminPassword@123"),
             is_active=True
         )
-        admin_user.roles.append(role_objs["Super Admin"])
         db.add(admin_user)
         db.flush()
-        print("  ✅ Created Super Admin: admin@vexplore.com / AdminPassword@123")
+        print("  ✅ Created Super Admin: admin@vexplore.com")
 
     operator_user = db.query(User).filter(User.email == "operator@vexplore.com").first()
     if not operator_user:
         operator_user = User(
             email="operator@vexplore.com",
             full_name="V-Explore Lead Operator",
+            user_type="operator",
             hashed_password=get_password_hash("OperatorPassword@123"),
             is_active=True
         )
-        operator_user.roles.append(role_objs["Operator"])
         db.add(operator_user)
         db.flush()
-        print("  ✅ Created Operator: operator@vexplore.com / OperatorPassword@123")
+        print("  ✅ Created Operator: operator@vexplore.com")
 
     # 3. Classifications
     categories = ["Domestic", "International"]
@@ -118,6 +103,7 @@ def seed():
         )
         db.add(trip)
         db.flush()
+        db.add(TripEditAccess(trip_id=trip.id, user_id=operator_user.id, granted_by_id=operator_user.id))
 
         # Step 2: Basic Info
         b_info = TripBasicInfo(

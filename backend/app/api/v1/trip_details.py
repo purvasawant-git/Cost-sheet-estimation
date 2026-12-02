@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List, Dict, Any
+from datetime import datetime
 from app.core.database import get_db
-from app.core.permissions import get_current_user
+from app.core.access import get_current_user, is_super_admin, enforce_trip_edit_access
 from app.models.user import User
 from app.models.trip import (
     Trip,
@@ -41,25 +42,8 @@ from app.models.trip import AuditLog
 
 router = APIRouter()
 
-def check_trip_edit_permission(trip: Trip, user: User):
-    """
-    Ensures that operators can only edit their own trips, and only when in Draft or Revision Required.
-    Super Admin has full override permissions at any state.
-    """
-    user_roles = [r.name for r in user.roles]
-    is_super_admin = "Super Admin" in user_roles
-    
-    if not is_super_admin and trip.created_by_id != user.id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Access denied: You can only edit cost sheets assigned to or created by you."
-        )
-        
-    if not is_super_admin and trip.status in ["Pending Review", "Approved"]:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"This cost sheet is locked in '{trip.status}' status and cannot be modified by operators."
-        )
+def check_trip_edit_permission(db: Session, trip: Trip, user: User, context: str = "Trip updated"):
+    enforce_trip_edit_access(db, trip, user, context=context)
 
 def sync_trip_cost_summary(db: Session, trip: Trip):
     """Calculates authoritative financial summary and updates the database record."""
@@ -87,7 +71,7 @@ def update_basic_info(
     if not trip:
         raise HTTPException(status_code=404, detail="Trip not found")
     
-    check_trip_edit_permission(trip, user)
+    check_trip_edit_permission(db, trip, user)
     
     if not trip.basic_info:
         trip.basic_info = TripBasicInfo(trip_id=trip.id)
@@ -123,7 +107,7 @@ def update_participants(
     if not trip:
         raise HTTPException(status_code=404, detail="Trip not found")
         
-    check_trip_edit_permission(trip, user)
+    check_trip_edit_permission(db, trip, user)
         
     if not trip.participants:
         trip.participants = TripParticipants(trip_id=trip.id)
@@ -190,7 +174,7 @@ def update_travel_segments(
     trip = db.query(Trip).filter(Trip.id == trip_id).first()
     if not trip:
         raise HTTPException(status_code=404, detail="Trip not found")
-    check_trip_edit_permission(trip, user)
+    check_trip_edit_permission(db, trip, user)
         
     db.query(TripTravelSegment).filter(TripTravelSegment.trip_id == trip.id).delete()
     for seg in segments:
@@ -213,7 +197,7 @@ def update_accommodations(
     trip = db.query(Trip).filter(Trip.id == trip_id).first()
     if not trip:
         raise HTTPException(status_code=404, detail="Trip not found")
-    check_trip_edit_permission(trip, user)
+    check_trip_edit_permission(db, trip, user)
         
     db.query(TripAccommodation).filter(TripAccommodation.trip_id == trip.id).delete()
     for acc in accommodations:
@@ -236,7 +220,7 @@ def update_meals(
     trip = db.query(Trip).filter(Trip.id == trip_id).first()
     if not trip:
         raise HTTPException(status_code=404, detail="Trip not found")
-    check_trip_edit_permission(trip, user)
+    check_trip_edit_permission(db, trip, user)
         
     db.query(TripMeal).filter(TripMeal.trip_id == trip.id).delete()
     for m in meals:
@@ -259,7 +243,7 @@ def update_activities(
     trip = db.query(Trip).filter(Trip.id == trip_id).first()
     if not trip:
         raise HTTPException(status_code=404, detail="Trip not found")
-    check_trip_edit_permission(trip, user)
+    check_trip_edit_permission(db, trip, user)
         
     db.query(TripActivity).filter(TripActivity.trip_id == trip.id).delete()
     for a in activities:
@@ -282,7 +266,7 @@ def update_visas(
     trip = db.query(Trip).filter(Trip.id == trip_id).first()
     if not trip:
         raise HTTPException(status_code=404, detail="Trip not found")
-    check_trip_edit_permission(trip, user)
+    check_trip_edit_permission(db, trip, user)
         
     db.query(TripVisa).filter(TripVisa.trip_id == trip.id).delete()
     for v in visas:
@@ -305,7 +289,7 @@ def update_insurances(
     trip = db.query(Trip).filter(Trip.id == trip_id).first()
     if not trip:
         raise HTTPException(status_code=404, detail="Trip not found")
-    check_trip_edit_permission(trip, user)
+    check_trip_edit_permission(db, trip, user)
         
     db.query(TripInsurance).filter(TripInsurance.trip_id == trip.id).delete()
     for i in insurances:
@@ -328,7 +312,7 @@ def update_overheads(
     trip = db.query(Trip).filter(Trip.id == trip_id).first()
     if not trip:
         raise HTTPException(status_code=404, detail="Trip not found")
-    check_trip_edit_permission(trip, user)
+    check_trip_edit_permission(db, trip, user)
         
     db.query(TripOverhead).filter(TripOverhead.trip_id == trip.id).delete()
     for o in overheads:
@@ -352,7 +336,7 @@ def update_cost_summary(
     if not trip:
         raise HTTPException(status_code=404, detail="Trip not found")
         
-    check_trip_edit_permission(trip, user)
+    check_trip_edit_permission(db, trip, user)
 
     cs = trip.cost_summary
     if not cs:
@@ -383,8 +367,7 @@ def update_cost_summary(
     sync_trip_cost_summary(db, trip)
 
     # Detect & log change diffs if updated by Super Admin
-    user_roles = [r.name for r in user.roles]
-    if "Super Admin" in user_roles:
+    if is_super_admin(user):
         new_margin_pct = float(cs.margin_percentage or 0)
         new_margin_amt = float(cs.margin_amount or 0)
         new_quoted = float(cs.quoted_cost or 0)

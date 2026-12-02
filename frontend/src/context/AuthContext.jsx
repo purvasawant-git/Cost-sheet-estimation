@@ -53,16 +53,9 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
-  const isSuperAdmin = user?.roles?.some(r => r.name === 'Super Admin');
-  const isSeniorOperator = user?.roles?.some(r => r.name === 'Senior Operator');
-  const isOperator = user?.roles?.some(r => r.name === 'Operator');
-
-  // RBAC Privileges:
-  // - Super Admin: Full system access, trip approvals, all user management, audit logs
-  // - Senior Operator: Can create Operators, view audit logs, create trips
-  // - Operator: Can create trips; CANNOT create users or view audit logs
-  const canManageUsers = isSuperAdmin || isSeniorOperator;
-  const canViewAuditLogs = isSuperAdmin || isSeniorOperator;
+  const isSuperAdmin = user?.user_type === 'super_admin';
+  const isOperator = user?.user_type === 'operator';
+  const canViewAuditLogs = isSuperAdmin;
 
   return (
     <AuthContext.Provider value={{
@@ -71,9 +64,7 @@ export function AuthProvider({ children }) {
       login,
       logout,
       isSuperAdmin,
-      isSeniorOperator,
       isOperator,
-      canManageUsers,
       canViewAuditLogs,
       loading
     }}>

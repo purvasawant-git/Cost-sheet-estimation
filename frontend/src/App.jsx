@@ -12,8 +12,13 @@ import { WORLD_CURRENCIES } from './utils/currencies';
 
 export default function App() {
   const { user, loading } = useAuth();
-  const [activeView, setActiveView] = useState('trips'); // 'trips' | 'editor' | 'users' | 'audit'
-  const [activeTripId, setActiveTripId] = useState(null);
+  const initialParams = new URLSearchParams(window.location.search);
+  const urlTripIdParam = initialParams.get('trip_id');
+  const urlViewParam = initialParams.get('view');
+
+  const [activeView, setActiveView] = useState(urlTripIdParam ? 'editor' : 'trips'); // 'trips' | 'editor' | 'users' | 'audit'
+  const [activeTripId, setActiveTripId] = useState(urlTripIdParam ? parseInt(urlTripIdParam, 10) : null);
+  const [initialStep, setInitialStep] = useState(urlViewParam === 'approval' ? 9 : 1);
 
   // New Trip Modal & Form State
   const [showNewTripModal, setShowNewTripModal] = useState(false);
@@ -95,7 +100,15 @@ export default function App() {
 
   const handleSelectTrip = (trip) => {
     setActiveTripId(trip.id);
+    setInitialStep(1);
     setActiveView('editor');
+    window.history.replaceState(null, '', `/?trip_id=${trip.id}`);
+  };
+
+  const handleBackToList = () => {
+    setActiveView('trips');
+    setInitialStep(1);
+    window.history.replaceState(null, '', '/');
   };
 
   const handleModalFieldChange = (field, val) => {
@@ -147,7 +160,9 @@ export default function App() {
       });
 
       setActiveTripId(created.id);
+      setInitialStep(1);
       setActiveView('editor');
+      window.history.replaceState(null, '', `/?trip_id=${created.id}`);
     } catch (err) {
       alert("Error creating cost sheet: " + err.message);
     }
@@ -172,7 +187,8 @@ export default function App() {
         {activeView === 'editor' && (
           <TripEditor
             tripId={activeTripId || 1}
-            onBackToList={() => setActiveView('trips')}
+            initialStep={initialStep}
+            onBackToList={handleBackToList}
             onOpenAuditLogs={() => setActiveView('audit')}
           />
         )}

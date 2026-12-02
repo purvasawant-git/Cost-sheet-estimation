@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Numeric, Text, JSON
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Numeric, Text, JSON, UniqueConstraint
 from sqlalchemy.orm import relationship
 from datetime import datetime
 from app.core.database import Base
@@ -17,7 +17,7 @@ class Trip(Base):
     planning_mode_id = Column(Integer, ForeignKey("planning_modes.id"), nullable=True)
     is_dmc = Column(Boolean, default=False, nullable=False)
     
-    status = Column(String(50), default="Draft", index=True) # Draft, Pending Review, Approved, Rejected, Revision Required
+    status = Column(String(50), default="Draft", index=True) # Draft, Pending Approval, Changes Requested, Approved
     version = Column(Integer, default=1)
     created_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
@@ -29,6 +29,7 @@ class Trip(Base):
     planning_mode = relationship("PlanningMode")
     created_by = relationship("User")
 
+    edit_accesses = relationship("TripEditAccess", back_populates="trip", cascade="all, delete-orphan")
     basic_info = relationship("TripBasicInfo", back_populates="trip", uselist=False, cascade="all, delete-orphan")
     participants = relationship("TripParticipants", back_populates="trip", uselist=False, cascade="all, delete-orphan")
     travel_segments = relationship("TripTravelSegment", back_populates="trip", cascade="all, delete-orphan")
@@ -40,6 +41,23 @@ class Trip(Base):
     overheads = relationship("TripOverhead", back_populates="trip", cascade="all, delete-orphan")
     cost_summary = relationship("TripCostSummary", back_populates="trip", uselist=False, cascade="all, delete-orphan")
     approvals = relationship("TripApproval", back_populates="trip", cascade="all, delete-orphan")
+
+
+class TripEditAccess(Base):
+    __tablename__ = "trip_edit_access"
+    __table_args__ = (
+        UniqueConstraint("trip_id", "user_id", name="uq_trip_edit_access_trip_user"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    trip_id = Column(Integer, ForeignKey("trips.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    granted_by_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    trip = relationship("Trip", back_populates="edit_accesses")
+    user = relationship("User", foreign_keys=[user_id])
+    granted_by = relationship("User", foreign_keys=[granted_by_id])
 
 class TripBasicInfo(Base):
     __tablename__ = "trip_basic_info"
@@ -233,14 +251,20 @@ class TripApproval(Base):
     __tablename__ = "trip_approvals"
 
     id = Column(Integer, primary_key=True, index=True)
-    trip_id = Column(Integer, ForeignKey("trips.id", ondelete="CASCADE"), nullable=False)
-    approver_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    action = Column(String(50), nullable=False) # Approved, Rejected, Revision Required
+    trip_id = Column(Integer, ForeignKey("trips.id", ondelete="CASCADE"), nullable=False, index=True)
+    approver_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    submitted_by_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    submitted_at = Column(DateTime, nullable=True)
+    reviewed_by_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    reviewed_at = Column(DateTime, nullable=True)
+    action = Column(String(50), nullable=False) # Pending Approval, Approved, Changes Requested
     comment = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     trip = relationship("Trip", back_populates="approvals")
-    approver = relationship("User")
+    approver = relationship("User", foreign_keys=[approver_id])
+    submitted_by = relationship("User", foreign_keys=[submitted_by_id])
+    reviewed_by = relationship("User", foreign_keys=[reviewed_by_id])
 
 class AuditLog(Base):
     __tablename__ = "audit_logs"

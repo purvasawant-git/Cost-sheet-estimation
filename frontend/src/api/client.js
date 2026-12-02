@@ -50,13 +50,28 @@ export async function apiRequest(endpoint, options = {}) {
 }
 
 export const api = {
-  // Auth
+  // Auth & Password Recovery
   login: (username, password) =>
     apiRequest('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ username, password })
     }),
   getMe: () => apiRequest('/auth/me'),
+  forgotPassword: (email) =>
+    apiRequest('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email })
+    }),
+  verifyResetCode: (email, code) =>
+    apiRequest('/auth/verify-reset-code', {
+      method: 'POST',
+      body: JSON.stringify({ email, code })
+    }),
+  resetPassword: (email, code, new_password) =>
+    apiRequest('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ email, code, new_password })
+    }),
 
   // Classifications
   getCategories: () => apiRequest('/classifications/categories'),
@@ -146,12 +161,27 @@ export const api = {
       body: JSON.stringify(data)
     }),
   getTripChanges: (id) => apiRequest(`/trips/${id}/changes`),
+  getTripAccess: (id) => apiRequest(`/trips/${id}/access`),
+  grantTripAccess: (id, email) =>
+    apiRequest(`/trips/${id}/access`, {
+      method: 'POST',
+      body: JSON.stringify({ email })
+    }),
+  revokeTripAccess: (id, userId) =>
+    apiRequest(`/trips/${id}/access/${userId}`, {
+      method: 'DELETE'
+    }),
 
-  // Users & Admin
+  // Users & Operators
   getUsers: () => apiRequest('/users/'),
   createUser: (data) =>
     apiRequest('/users/', {
       method: 'POST',
+      body: JSON.stringify(data)
+    }),
+  updateUser: (id, data) =>
+    apiRequest(`/users/${id}`, {
+      method: 'PUT',
       body: JSON.stringify(data)
     }),
   deleteUser: (id) =>

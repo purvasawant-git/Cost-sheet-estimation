@@ -1,7 +1,8 @@
-from app.models.user import User, Role, user_roles
+from app.models.user import User, PasswordResetCode
 from app.models.classification import TripCategory, TripType, PlanningMode
 from app.models.trip import (
     Trip,
+    TripEditAccess,
     TripBasicInfo,
     TripParticipants,
     TripTravelSegment,
@@ -18,12 +19,12 @@ from app.models.trip import (
 
 __all__ = [
     "User",
-    "Role",
-    "user_roles",
+    "PasswordResetCode",
     "TripCategory",
     "TripType",
     "PlanningMode",
     "Trip",
+    "TripEditAccess",
     "TripBasicInfo",
     "TripParticipants",
     "TripTravelSegment",

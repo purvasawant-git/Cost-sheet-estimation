@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from app.core.database import get_db
-from app.core.permissions import get_current_user
+from app.core.access import get_current_user
 from app.models.user import User
 from app.models.trip import Trip
 from app.services.export_service import export_trip_to_excel

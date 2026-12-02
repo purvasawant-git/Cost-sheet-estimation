@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { User, LogOut, ShieldCheck, FileSpreadsheet, PlusCircle, Users, Activity } from 'lucide-react';
+import { LogOut, PlusCircle, Users, Activity } from 'lucide-react';
 
 export default function Navbar({ activeView, setActiveView, onNewTrip }) {
-  const { user, logout, isSuperAdmin, isSeniorOperator, canManageUsers, canViewAuditLogs } = useAuth();
+  const { user, logout, isSuperAdmin, canViewAuditLogs } = useAuth();
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
   return (
@@ -50,19 +50,17 @@ export default function Navbar({ activeView, setActiveView, onNewTrip }) {
             <span>Create New</span>
           </button>
 
-          {canManageUsers && (
-            <button
-              onClick={() => setActiveView('users')}
-              className={`px-3 lg:px-4 py-1.5 rounded-full text-xs lg:text-sm font-medium transition-all flex items-center space-x-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-                activeView === 'users'
-                  ? 'bg-[#FEF08A] text-[#854D0E] shadow-sm font-semibold'
-                  : 'text-[#475569] hover:text-[#0F172A] hover:bg-slate-50'
-              }`}
-            >
-              <Users className="w-4 h-4 shrink-0" />
-              <span>{isSuperAdmin ? 'Users & RBAC' : 'Team Delegation'}</span>
-            </button>
-          )}
+          <button
+            onClick={() => setActiveView('users')}
+            className={`px-3 lg:px-4 py-1.5 rounded-full text-xs lg:text-sm font-medium transition-all flex items-center space-x-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+              activeView === 'users'
+                ? 'bg-[#FEF08A] text-[#854D0E] shadow-sm font-semibold'
+                : 'text-[#475569] hover:text-[#0F172A] hover:bg-slate-50'
+            }`}
+          >
+            <Users className="w-4 h-4 shrink-0" />
+            <span>Operators</span>
+          </button>
 
           {canViewAuditLogs && (
             <button
@@ -96,11 +94,11 @@ export default function Navbar({ activeView, setActiveView, onNewTrip }) {
                 <p className="text-sm font-bold text-[#10264B]">{user?.full_name}</p>
                 <p className="text-xs text-slate-500 truncate">{user?.email}</p>
                 <div className="flex flex-wrap gap-1 mt-2">
-                  {user?.roles?.map(r => (
-                    <span key={r.id || r.name} className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#FEF3C7] text-[#92400E]">
-                      {r.name}
-                    </span>
-                  ))}
+                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${
+                    isSuperAdmin ? 'bg-[#FEF3C7] text-[#92400E]' : 'bg-blue-100 text-blue-800'
+                  }`}>
+                    {isSuperAdmin ? 'Super Admin' : 'Operator'}
+                  </span>
                 </div>
               </div>
 

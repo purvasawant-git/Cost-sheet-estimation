@@ -1,20 +1,26 @@
+from datetime import datetime
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
+from app.core.config import settings
+from app.core.access import is_super_admin, can_edit_trip
 from app.models.trip import Trip, TripApproval
-from app.models.user import User, Role
+from app.models.user import User
 from app.services.audit_service import create_audit_log
 from app.services.email_service import (
     send_pending_review_alert,
-    send_revision_required_alert,
+    send_changes_requested_alert,
     send_approved_alert
 )
 
-VALID_TRANSITIONS = {
-    "Draft": ["Pending Review"],
-    "Pending Review": ["Approved", "Revision Required"],
-    "Revision Required": ["Pending Review", "Approved"],
-    "Approved": ["Revision Required"]
+ACTION_ALIASES = {
+    "Pending Approval": "Pending Approval",
+    "Request Approval": "Pending Approval",
+    "Approved": "Approved",
+    "Approve": "Approved",
+    "Changes Requested": "Changes Requested",
+    "Request Changes": "Changes Requested",
 }
+
 
 def record_approval_action(
     db: Session,
@@ -24,84 +30,166 @@ def record_approval_action(
     comment: str = None
 ) -> TripApproval:
     """
-    Records an approval action and transitions the trip status.
-    Enforces that only Super Admin can Approve or Request Revision.
+    Records an approval submission or Super Admin review decision, updates trip status,
+    persists approval history and audit log first, and dispatches automated email notifications safely.
     """
-    action = action.strip()
-    user_roles = [r.name for r in user.roles]
-    is_super_admin = "Super Admin" in user_roles
-
-    if action in ["Approved", "Revision Required"] and not is_super_admin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only Super Admin has authority to Approve or Request Revision."
-        )
-
-    if action not in ["Approved", "Revision Required", "Pending Review"]:
-        raise HTTPException(status_code=400, detail=f"Invalid action: {action}")
-
-    # Check state machine transition
-    current_status = trip.status or "Draft"
-    allowed = VALID_TRANSITIONS.get(current_status, [])
-    if action not in allowed and action != current_status and not is_super_admin:
+    raw_action = (action or "").strip()
+    normalized_action = ACTION_ALIASES.get(raw_action)
+    if not normalized_action:
         raise HTTPException(
             status_code=400,
-            detail=f"Cannot transition from {current_status} to {action}. Allowed: {allowed}"
+            detail=f"Invalid approval action '{raw_action}'. Must be 'Pending Approval', 'Approved', or 'Changes Requested'."
         )
 
-    trip.status = action
-    approval = TripApproval(
-        trip_id=trip.id,
-        approver_id=user.id,
-        action=action,
-        comment=comment
-    )
-    db.add(approval)
-    
-    # Audit log
-    create_audit_log(
-        db=db,
-        action=f"Trip Status changed to {action}",
-        entity_type="Trip",
-        entity_id=trip.id,
-        user_id=user.id,
-        changes={"previous_status": current_status, "new_status": action, "comment": comment}
-    )
-    
+    admin = is_super_admin(user)
+    clean_comment = (comment or "").strip() or None
+    now = datetime.utcnow()
+    previous_status = trip.status or "Draft"
+
+    # Permission checks
+    if normalized_action == "Pending Approval":
+        if not can_edit_trip(db, trip, user):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only Super Admin or operators with editing access can request approval for this trip."
+            )
+        if previous_status == "Pending Approval":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="This trip is already Pending Approval."
+            )
+        if previous_status == "Approved":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="This trip is already Approved."
+            )
+
+        approval = TripApproval(
+            trip_id=trip.id,
+            approver_id=user.id,
+            submitted_by_id=user.id,
+            submitted_at=now,
+            reviewed_by_id=None,
+            reviewed_at=None,
+            action="Pending Approval",
+            comment=clean_comment
+        )
+        db.add(approval)
+        trip.status = "Pending Approval"
+        audit_action = "Trip Approval Requested"
+        notify_operator = None
+
+    else:
+        # Approve or Request Changes -> strictly Super Admin only
+        if not admin:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only Super Admin is permitted to Approve or Request Changes on trips."
+            )
+        if normalized_action == "Changes Requested" and not clean_comment:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Please enter comments explaining the required changes before submitting."
+            )
+
+        # Attach review onto the open Pending Approval submission record if present so
+        # each approval cycle tracks submitted_by/submitted_at + reviewed_by/reviewed_at cleanly
+        pending_record = (
+            db.query(TripApproval)
+            .filter(
+                TripApproval.trip_id == trip.id,
+                TripApproval.action == "Pending Approval",
+                TripApproval.reviewed_at.is_(None)
+            )
+            .order_by(TripApproval.id.desc())
+            .first()
+        )
+
+        if pending_record:
+            pending_record.approver_id = user.id
+            pending_record.reviewed_by_id = user.id
+            pending_record.reviewed_at = now
+            pending_record.action = normalized_action
+            pending_record.comment = clean_comment
+            approval = pending_record
+        else:
+            approval = TripApproval(
+                trip_id=trip.id,
+                approver_id=user.id,
+                submitted_by_id=trip.created_by_id,
+                submitted_at=now,
+                reviewed_by_id=user.id,
+                reviewed_at=now,
+                action=normalized_action,
+                comment=clean_comment
+            )
+            db.add(approval)
+
+        trip.status = normalized_action
+        audit_action = "Trip Approved" if normalized_action == "Approved" else "Trip Changes Requested"
+        notify_operator = approval.submitted_by or trip.created_by
+
     db.commit()
     db.refresh(trip)
     db.refresh(approval)
 
-    # Automated Workflow Emails
-    grand_total = float(trip.cost_summary.grand_total if trip.cost_summary and trip.cost_summary.grand_total else 0.0)
+    create_audit_log(
+        db=db,
+        action=audit_action,
+        entity_type="Trip",
+        entity_id=trip.id,
+        user_id=user.id,
+        changes={
+            "previous_status": previous_status,
+            "new_status": trip.status,
+            "comment": clean_comment
+        }
+    )
 
-    if action == "Pending Review":
-        # Notify all Super Admins that action is required
-        super_admins = db.query(User).join(User.roles).filter(Role.name == "Super Admin", User.is_active == True).all()
-        for sa in super_admins:
+    # Automated Emails (failures logged safely inside email_service without losing approval state)
+    grand_total = float(trip.cost_summary.grand_total if trip.cost_summary and trip.cost_summary.grand_total else 0.0)
+    destination = trip.basic_info.primary_destination if trip.basic_info and trip.basic_info.primary_destination else ""
+    duration_text = f"{trip.duration_nights or 0} Nights / {trip.duration_days or 1} Days"
+    timestamp_str = now.strftime("%Y-%m-%d %H:%M UTC")
+
+    if normalized_action == "Pending Approval":
+        super_admins = db.query(User).filter(User.user_type == "super_admin", User.is_active == True).all()
+        recipients = {sa.email.strip().lower(): sa.email for sa in super_admins if sa.email}
+        if settings.SUPER_ADMIN_EMAIL and settings.SUPER_ADMIN_EMAIL.strip():
+            env_sa = settings.SUPER_ADMIN_EMAIL.strip()
+            recipients.setdefault(env_sa.lower(), env_sa)
+
+        for recipient in recipients.values():
             send_pending_review_alert(
-                recipient_email=sa.email,
+                recipient_email=recipient,
+                trip_id=trip.id,
                 trip_name=trip.trip_name,
                 operator_name=user.full_name,
-                grand_total=grand_total
+                operator_email=user.email,
+                grand_total=grand_total,
+                destination=destination,
+                duration_text=duration_text,
+                submitted_at_str=timestamp_str,
             )
 
-    elif action == "Revision Required" and trip.created_by:
-        # Notify the specific Operator who created the trip
-        send_revision_required_alert(
-            recipient_email=trip.created_by.email,
+    elif normalized_action == "Changes Requested" and notify_operator and notify_operator.email:
+        send_changes_requested_alert(
+            recipient_email=notify_operator.email,
+            trip_id=trip.id,
             trip_name=trip.trip_name,
             approver_name=user.full_name,
-            comment=comment or ""
+            comment=clean_comment or "",
+            reviewed_at_str=timestamp_str,
         )
 
-    elif action == "Approved" and trip.created_by:
-        # Notify the specific Operator of approval
+    elif normalized_action == "Approved" and notify_operator and notify_operator.email:
         send_approved_alert(
-            recipient_email=trip.created_by.email,
+            recipient_email=notify_operator.email,
+            trip_id=trip.id,
             trip_name=trip.trip_name,
             approver_name=user.full_name,
-            grand_total=grand_total
+            grand_total=grand_total,
+            reviewed_at_str=timestamp_str,
         )
 
     return approval

@@ -1043,10 +1043,10 @@ def export_trip_to_excel(trip: Trip) -> io.BytesIO:
     ws.add_data_validation(dv_type)
     dv_type.add("H4")
 
-    # 3. Status Constraint: Draft, Pending Review, Approved, Revision Required
+    # 3. Status Constraint: Draft, Pending Approval, Changes Requested, Approved
     dv_status = DataValidation(
         type="list", 
-        formula1='"Draft,Pending Review,Approved,Revision Required"', 
+        formula1='"Draft,Pending Approval,Changes Requested,Approved"', 
         allow_blank=False,
         errorStyle="stop",
         showErrorMessage=True,

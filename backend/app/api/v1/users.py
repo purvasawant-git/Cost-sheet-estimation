@@ -1,175 +1,151 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 from typing import List
 from app.core.database import get_db
 from app.core.security import get_password_hash
-from app.core.permissions import require_senior_operator_or_above, is_super_admin, is_senior_operator
-from app.models.user import User, Role
+from app.core.access import get_current_user, require_super_admin, is_super_admin
+from app.models.user import User
 from app.schemas.user import UserOut, UserCreate, UserUpdate
 from app.services.audit_service import create_audit_log
 from app.services.email_service import send_user_welcome_alert
 
 router = APIRouter()
 
+
 @router.get("/", response_model=List[UserOut])
 def list_users(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_senior_operator_or_above)
+    current_user: User = Depends(get_current_user)
 ):
     """
-    List users: accessible to Super Admin and Senior Operator.
-    Operators cannot access (blocked with 403).
+    Lists registered accounts (Super Admin + Operators).
+    Accessible to both Super Admin and Operators so operators can view and assign peers.
     """
-    return db.query(User).all()
+    return db.query(User).order_by(User.user_type.desc(), User.full_name.asc()).all()
+
 
 @router.post("/", response_model=UserOut, status_code=status.HTTP_201_CREATED)
-def create_user(
+def create_operator(
     user_in: UserCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_senior_operator_or_above)
+    current_user: User = Depends(get_current_user)
 ):
     """
-    User creation constraints:
-    - Super Admin: Can create Super Admin, Senior Operator, and Operator.
-    - Senior Operator: Can ONLY create Operator accounts.
-    - Operator: Cannot create any users (blocked by dependency).
+    Any existing Operator or Super Admin can create a new Operator account.
+    Super Admin cannot be escalated or created through operator provisioning.
     """
-    user_is_super = is_super_admin(current_user)
-    user_is_senior = is_senior_operator(current_user)
+    normalized_email = user_in.email.strip().lower()
+    if not normalized_email:
+        raise HTTPException(status_code=400, detail="Valid email address is required")
+    if len(user_in.password or "") < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
 
-    # Validate role assignment privileges
-    if user_is_senior and not user_is_super:
-        # Senior Operator restriction: can only create Operator
-        disallowed_roles = [r for r in user_in.roles if r != "Operator"]
-        if disallowed_roles:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Senior Operators can only create Operator accounts. Disallowed: {', '.join(disallowed_roles)}"
-            )
-
-    existing = db.query(User).filter(User.email == user_in.email).first()
+    existing = db.query(User).filter(func.lower(User.email) == normalized_email).first()
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
-    
+
     hashed_password = get_password_hash(user_in.password)
     user = User(
-        email=user_in.email,
-        full_name=user_in.full_name,
+        email=normalized_email,
+        full_name=user_in.full_name.strip(),
         hashed_password=hashed_password,
+        user_type="operator",
         is_active=user_in.is_active
     )
-    
-    for role_name in user_in.roles:
-        role = db.query(Role).filter(Role.name == role_name).first()
-        if role:
-            user.roles.append(role)
-            
+
     db.add(user)
     db.commit()
     db.refresh(user)
-    
+
     create_audit_log(
         db=db,
-        action="User Created",
+        action="Operator Created",
         entity_type="User",
         entity_id=user.id,
         user_id=current_user.id,
-        changes={"email": user.email, "roles": [r.name for r in user.roles]}
+        changes={"email": user.email, "user_type": user.user_type}
     )
-    
-    # Automated Welcome Notification to the user's receiving email
+
     try:
-        role_names = [r.name for r in user.roles]
         send_user_welcome_alert(
             recipient_email=user.email,
             full_name=user.full_name,
-            roles=role_names
+            user_type=user.user_type
         )
     except Exception:
         pass
 
     return user
 
+
 @router.put("/{user_id}", response_model=UserOut)
 def update_user(
     user_id: int,
     user_in: UserUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_senior_operator_or_above)
+    current_user: User = Depends(require_super_admin)
 ):
-    user_is_super = is_super_admin(current_user)
-    user_is_senior = is_senior_operator(current_user)
-
+    """
+    Only Super Admin can update operator details or active/inactive status.
+    """
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
-    # Senior Operator cannot modify Super Admin or Senior Operator accounts
-    if user_is_senior and not user_is_super:
-        target_roles = [r.name for r in user.roles]
-        if any(r in ["Super Admin", "Senior Operator"] for r in target_roles):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Senior Operators cannot modify Super Admin or Senior Operator accounts"
-            )
-        # Senior Operator can only assign Operator role
-        if user_in.roles:
-            disallowed = [r for r in user_in.roles if r != "Operator"]
-            if disallowed:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail=f"Senior Operators can only assign the Operator role. Disallowed: {', '.join(disallowed)}"
-                )
-        
     if user_in.full_name is not None:
-        user.full_name = user_in.full_name
+        user.full_name = user_in.full_name.strip()
     if user_in.is_active is not None:
+        if user.id == current_user.id and not user_in.is_active:
+            raise HTTPException(status_code=400, detail="Cannot deactivate current active Super Admin session")
         user.is_active = user_in.is_active
     if user_in.password:
+        if len(user_in.password) < 6:
+            raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
         user.hashed_password = get_password_hash(user_in.password)
-        
-    if user_in.roles is not None:
-        user.roles = []
-        for role_name in user_in.roles:
-            role = db.query(Role).filter(Role.name == role_name).first()
-            if role:
-                user.roles.append(role)
-                
+
     db.commit()
     db.refresh(user)
-    
+
     create_audit_log(
         db=db,
         action="User Updated",
         entity_type="User",
         entity_id=user.id,
-        user_id=current_user.id
+        user_id=current_user.id,
+        changes={"email": user.email, "is_active": user.is_active}
     )
     return user
+
 
 @router.delete("/{user_id}")
 def delete_user(
     user_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_senior_operator_or_above)
+    current_user: User = Depends(require_super_admin)
 ):
+    """
+    Only Super Admin can remove an Operator account.
+    Super Admin accounts are protected.
+    """
     if user_id == current_user.id:
         raise HTTPException(status_code=400, detail="Cannot delete current active session user")
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+    if is_super_admin(user):
+        raise HTTPException(status_code=403, detail="Super Admin accounts cannot be deleted")
 
-    user_is_super = is_super_admin(current_user)
-    user_is_senior = is_senior_operator(current_user)
-
-    if user_is_senior and not user_is_super:
-        target_roles = [r.name for r in user.roles]
-        if any(r in ["Super Admin", "Senior Operator"] for r in target_roles):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Senior Operators cannot delete Super Admin or Senior Operator accounts"
-            )
-        
+    deleted_email = user.email
     db.delete(user)
     db.commit()
+
+    create_audit_log(
+        db=db,
+        action="Operator Deleted",
+        entity_type="User",
+        entity_id=user_id,
+        user_id=current_user.id,
+        changes={"email": deleted_email}
+    )
     return {"message": "User deleted successfully"}

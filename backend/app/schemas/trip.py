@@ -211,15 +211,36 @@ class TripCostSummarySchema(BaseModel):
     class Config:
         from_attributes = True
 
+# Trip Edit Access
+class TripEditAccessGrant(BaseModel):
+    email: str
+
+
+class TripEditAccessOut(BaseModel):
+    id: int
+    trip_id: int
+    user_id: int
+    granted_by_id: Optional[int] = None
+    created_at: datetime
+    user: Optional[UserOut] = None
+
+    class Config:
+        from_attributes = True
+
+
 # Approval
 class TripApprovalCreate(BaseModel):
-    action: str # Approved, Rejected, Revision Required
+    action: str # Pending Approval, Approved, Changes Requested
     comment: Optional[str] = None
 
 class TripApprovalSchema(BaseModel):
     id: int
     trip_id: int
     approver: Optional[UserOut] = None
+    submitted_by: Optional[UserOut] = None
+    submitted_at: Optional[datetime] = None
+    reviewed_by: Optional[UserOut] = None
+    reviewed_at: Optional[datetime] = None
     action: str
     comment: Optional[str] = None
     created_at: datetime
@@ -248,6 +269,7 @@ class TripOut(BaseModel):
     trip_type: Optional[ClassificationItem] = None
     planning_mode: Optional[ClassificationItem] = None
     created_by: Optional[UserOut] = None
+    edit_accesses: List[TripEditAccessOut] = []
 
     basic_info: Optional[TripBasicInfoSchema] = None
     participants: Optional[TripParticipantsSchema] = None

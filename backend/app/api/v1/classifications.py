@@ -4,7 +4,7 @@ from typing import List
 from app.core.database import get_db
 from app.models.classification import TripCategory, TripType, PlanningMode
 from app.schemas.classification import ClassificationItem, ClassificationItemCreate
-from app.core.permissions import require_operator, require_super_admin
+from app.core.access import require_super_admin
 from app.models.user import User
 
 router = APIRouter()

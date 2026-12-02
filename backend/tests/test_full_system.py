@@ -284,7 +284,7 @@ def test_domestic_dmc_commercial_and_approval_lock():
     u_res = client.post(
         "/api/v1/users/",
         headers=admin_headers,
-        json={"email": op_email, "full_name": "Temp Sys Op", "password": op_pass, "roles": ["Operator"]},
+        json={"email": op_email, "full_name": "Temp Sys Op", "password": op_pass},
     )
     assert u_res.status_code in (200, 201), u_res.text
     op_id = u_res.json()["id"]
@@ -380,11 +380,11 @@ def test_domestic_dmc_commercial_and_approval_lock():
         assert cs["payable_count"] == 22
         assert float(cs["tcs_amount"]) == 0.0
 
-        # Submit for review -> locks edits on ALL steps for operator
+        # Request approval -> locks edits on ALL steps for operator until reviewed
         r_sub = client.post(
             f"/api/v1/trips/{trip_id}/approvals",
             headers=op_headers,
-            json={"action": "Pending Review", "comment": "Ready"},
+            json={"action": "Pending Approval", "comment": "Ready"},
         )
         assert r_sub.status_code == 200, r_sub.text
 
@@ -395,11 +395,11 @@ def test_domestic_dmc_commercial_and_approval_lock():
         )
         assert r_locked.status_code == 400
 
-        # Super Admin requests revision -> unlocks for operator
+        # Super Admin requests changes -> unlocks for operator
         r_rev = client.post(
             f"/api/v1/trips/{trip_id}/approvals",
             headers=admin_headers,
-            json={"action": "Revision Required", "comment": "Fix"},
+            json={"action": "Changes Requested", "comment": "Fix"},
         )
         assert r_rev.status_code == 200, r_rev.text
 
@@ -417,6 +417,15 @@ def test_domestic_dmc_commercial_and_approval_lock():
             json={"action": "Approved", "comment": "LGTM"},
         )
         assert r_app.status_code == 200, r_app.text
+
+        # Modifying Approved trip invalidates prior approval back to Draft
+        r_post_mod = client.put(
+            f"/api/v1/trips/{trip_id}/overheads",
+            headers=op_headers,
+            json=[{"category": "Test Post Mod", "total_cost": 200.0}],
+        )
+        assert r_post_mod.status_code == 200, r_post_mod.text
+        assert r_post_mod.json()["status"] == "Draft"
     finally:
         client.delete(f"/api/v1/trips/{trip_id}", headers=admin_headers)
         client.delete(f"/api/v1/users/{op_id}", headers=admin_headers)

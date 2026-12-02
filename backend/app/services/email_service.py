@@ -2,168 +2,247 @@ import logging
 import smtplib
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from typing import Optional, Dict, Any
 from app.core.config import settings
 
 logger = logging.getLogger("vexplore.email")
+
+
+def _portal_url(path_suffix: str = "") -> str:
+    base = (settings.APP_BASE_URL or "https://costsheet.autoriders.download").rstrip("/")
+    if not path_suffix:
+        return base
+    return f"{base}{path_suffix}"
+
 
 def send_notification_email(
     recipient_email: str,
     subject: str,
     message_body: str,
-    html_content: str = None
-):
+    html_content: Optional[str] = None
+) -> Dict[str, Any]:
     """
-    Sends an automated notification email from the single unified system address.
-    Fallback to clean logger output if SMTP credentials are not yet configured in .env.
+    Sends an automated email using the single configured official application email account.
+    Handles SMTP errors safely so DB state transitions (approvals, password resets) are never lost.
     """
-    from_address = settings.EMAILS_FROM_EMAIL or "notifications@vexplore.com"
-    from_name = settings.EMAILS_FROM_NAME or "V-Explore Cost Sheet Portal"
-    full_from = f"{from_name} <{from_address}>"
+    from_address = (settings.EMAILS_FROM_EMAIL or settings.SMTP_USER or "noreply@localhost").strip()
+    from_name = (settings.EMAILS_FROM_NAME or "V-Explore Cost Sheet Portal").strip()
+    full_from = f"{from_name} <{from_address}>" if from_address else from_name
 
     logger.info(f"[EMAIL NOTIFICATION] From: {full_from} | To: {recipient_email} | Subject: {subject}")
-    print(f"📧 [EMAIL DISPATCHED] From: {full_from} -> To: {recipient_email} | [{subject}]")
 
-    # If SMTP is configured in environment, attempt real dispatch
-    if settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD:
-        try:
-            msg = MIMEMultipart("alternative")
-            msg["Subject"] = subject
-            msg["From"] = full_from
-            msg["To"] = recipient_email
+    if not (settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD):
+        logger.info(f"SMTP credentials not configured; email notification logged for {recipient_email}.")
+        return {"sent": False, "mode": "logged", "error": None}
 
-            part1 = MIMEText(message_body, "plain")
-            msg.attach(part1)
+    try:
+        msg = MIMEMultipart("alternative")
+        msg["Subject"] = subject
+        msg["From"] = full_from
+        msg["To"] = recipient_email
 
-            if html_content:
-                part2 = MIMEText(html_content, "html")
-                msg.attach(part2)
+        msg.attach(MIMEText(message_body, "plain", "utf-8"))
+        if html_content:
+            msg.attach(MIMEText(html_content, "html", "utf-8"))
 
-            with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10) as server:
-                server.starttls()
+        if settings.SMTP_USE_SSL or settings.SMTP_PORT == 465:
+            with smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
                 server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
                 server.sendmail(from_address, [recipient_email], msg.as_string())
-                logger.info(f"✅ SMTP Email delivered successfully to {recipient_email}")
-        except Exception as e:
-            logger.warning(f"⚠️ SMTP delivery skipped or failed ({e}). Logged notification safely.")
-    else:
-        logger.info(f"ℹ️ SMTP credentials not configured; simulated email logged successfully for {recipient_email}.")
+        else:
+            with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
+                server.ehlo()
+                server.starttls()
+                server.ehlo()
+                server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+                server.sendmail(from_address, [recipient_email], msg.as_string())
+
+        logger.info(f"SMTP email delivered successfully to {recipient_email}")
+        return {"sent": True, "mode": "smtp", "error": None}
+    except Exception as exc:
+        logger.error(f"SMTP delivery failed for {recipient_email}: {exc}")
+        return {"sent": False, "mode": "failed", "error": str(exc)}
 
 
-def send_pending_review_alert(recipient_email: str, trip_name: str, operator_name: str, grand_total: float):
-    subject = f"[ACTION REQUIRED] Cost Sheet Pending Review: {trip_name}"
-    plain_text = (
-        f"Hello Super Admin,\n\n"
-        f"A travel cost sheet '{trip_name}' has been submitted for your review and approval by {operator_name}.\n"
-        f"Package Total: ₹{grand_total:,.2f}\n\n"
-        f"Please log in to review, adjust if necessary, and approve or request revision.\n"
-        f"— V-Explore Notification Service"
-    )
-    html = f"""
-    <div style="font-family: sans-serif; background: #FAF8F5; padding: 20px;">
-      <div style="background: #FFF; padding: 25px; border-radius: 12px; border: 1px solid #EEE9DF; max-width: 550px; margin: auto;">
-        <span style="background: #FEF3C7; color: #92400E; font-size: 11px; font-weight: bold; padding: 4px 10px; border-radius: 20px; text-transform: uppercase;">Action Required</span>
-        <h2 style="color: #10264B; margin-top: 10px;">{trip_name}</h2>
-        <p style="color: #475569; font-size: 14px;">Submitted by <strong>{operator_name}</strong> for executive review.</p>
-        <p style="font-size: 16px; font-weight: bold; color: #047857;">Quoted Total: ₹{grand_total:,.2f}</p>
-        <p style="font-size: 13px; color: #64748B;">Please log in to the portal to review and approve or request revision.</p>
-      </div>
-    </div>
-    """
-    send_notification_email(recipient_email, subject, plain_text, html)
-
-
-def send_revision_required_alert(recipient_email: str, trip_name: str, approver_name: str, comment: str):
-    subject = f"[ACTION REQUIRED] Revision Requested: {trip_name}"
-    plain_text = (
-        f"Hello,\n\n"
-        f"Super Admin {approver_name} has requested a revision on your travel cost sheet '{trip_name}'.\n\n"
-        f"Admin Note: \"{comment or 'Please review parameters and revise calculations.'}\"\n\n"
-        f"Please log in to make the required adjustments and resubmit for approval.\n"
-        f"— V-Explore Notification Service"
-    )
-    html = f"""
-    <div style="font-family: sans-serif; background: #FAF8F5; padding: 20px;">
-      <div style="background: #FFF; padding: 25px; border-radius: 12px; border: 1px solid #EEE9DF; max-width: 550px; margin: auto;">
-        <span style="background: #FEF3C7; color: #B45309; font-size: 11px; font-weight: bold; padding: 4px 10px; border-radius: 20px; text-transform: uppercase;">Action Required · Revision</span>
-        <h2 style="color: #10264B; margin-top: 10px;">{trip_name}</h2>
-        <p style="color: #475569; font-size: 14px;">Revision requested by <strong>{approver_name}</strong>.</p>
-        <div style="background: #FFFBEB; border-left: 4px solid #F59E0B; padding: 12px; margin: 15px 0; color: #92400E; font-size: 14px;">
-          <strong>Admin Note:</strong><br/>
-          "{comment or 'Please review parameters and revise calculations.'}"
-        </div>
-        <p style="font-size: 13px; color: #64748B;">The cost sheet has been unlocked for your edits. Once updated, click 'Submit for Approval'.</p>
-      </div>
-    </div>
-    """
-    send_notification_email(recipient_email, subject, plain_text, html)
-
-
-def send_approved_alert(recipient_email: str, trip_name: str, approver_name: str, grand_total: float):
-    subject = f"[APPROVED] Cost Sheet Approved: {trip_name}"
-    plain_text = (
-        f"Hello,\n\n"
-        f"Congratulations! Your travel cost sheet '{trip_name}' has been officially approved by {approver_name}.\n"
-        f"Final Package Total: ₹{grand_total:,.2f}\n\n"
-        f"You can now download the finalized Excel sheet (.xlsx) and proceed with client delivery.\n"
-        f"— V-Explore Notification Service"
-    )
-    html = f"""
-    <div style="font-family: sans-serif; background: #FAF8F5; padding: 20px;">
-      <div style="background: #FFF; padding: 25px; border-radius: 12px; border: 1px solid #EEE9DF; max-width: 550px; margin: auto;">
-        <span style="background: #D1FAE5; color: #065F46; font-size: 11px; font-weight: bold; padding: 4px 10px; border-radius: 20px; text-transform: uppercase;">Official Approval</span>
-        <h2 style="color: #10264B; margin-top: 10px;">{trip_name}</h2>
-        <p style="color: #475569; font-size: 14px;">Approved by <strong>{approver_name}</strong>.</p>
-        <p style="font-size: 16px; font-weight: bold; color: #047857;">Final Package Total: ₹{grand_total:,.2f}</p>
-        <p style="font-size: 13px; color: #64748B;">The cost sheet is now finalized and ready for client delivery.</p>
-      </div>
-    </div>
-    """
-    send_notification_email(recipient_email, subject, plain_text, html)
-
-
-def send_user_welcome_alert(recipient_email: str, full_name: str, roles: list):
-    role_label = ", ".join(roles) if roles else "User"
-    is_admin = "Super Admin" in roles
-    subject = f"[ACCOUNT CONFIGURED] Your V-Explore Portal Access ({role_label})"
-    
-    admin_note = (
-        "As a Super Admin, you are configured as an official workflow receiver. "
-        "Whenever operators submit cost sheets for approval, you will receive real-time action alerts at this inbox."
-        if is_admin else
-        "As an Operator, you can model cost sheets and submit them for executive review."
-    )
-    
+def send_password_reset_code_email(
+    recipient_email: str,
+    full_name: str,
+    code: str,
+    expires_minutes: int = 10
+) -> Dict[str, Any]:
+    subject = "Password Recovery Verification Code – V-Explore Cost Sheet Portal"
     plain_text = (
         f"Hello {full_name},\n\n"
-        f"Your account on the V-Explore Travel Cost Sheet Portal has been successfully configured.\n\n"
-        f"• Role Assigned: {role_label}\n"
-        f"• Portal Login ID (Username): {recipient_email}\n"
-        f"• Designated Notification Inbox: {recipient_email}\n\n"
-        f"{admin_note}\n\n"
-        f"You can now log in to the portal using your assigned portal password.\n"
+        f"We received a request to reset your password for the V-Explore Travel Cost Sheet Portal.\n\n"
+        f"Your single-use verification code is: {code}\n"
+        f"This code expires in {expires_minutes} minutes.\n\n"
+        f"If you did not request a password reset, you can safely ignore this email.\n"
         f"— V-Explore Notification Service"
     )
-    
-    badge_bg = "#FEF3C7" if is_admin else "#E0E7FF"
-    badge_color = "#92400E" if is_admin else "#3730A3"
-    
     html = f"""
-    <div style="font-family: sans-serif; background: #FAF8F5; padding: 20px;">
-      <div style="background: #FFF; padding: 25px; border-radius: 12px; border: 1px solid #EEE9DF; max-width: 550px; margin: auto;">
-        <span style="background: {badge_bg}; color: {badge_color}; font-size: 11px; font-weight: bold; padding: 4px 10px; border-radius: 20px; text-transform: uppercase;">Portal Account Configured</span>
-        <h2 style="color: #10264B; margin-top: 10px;">Welcome to V-Explore</h2>
-        <p style="color: #475569; font-size: 14px;">Hello <strong>{full_name}</strong>,</p>
-        <p style="color: #475569; font-size: 14px;">Your account has been created with role: <strong style="color: #10264B;">{role_label}</strong>.</p>
-        
-        <div style="background: #F8FAFC; border-left: 4px solid #F59E0B; padding: 14px; margin: 15px 0; color: #1E293B; font-size: 13px; border-radius: 4px;">
-          <div style="margin-bottom: 6px;"><strong>Login ID (Username):</strong> <code style="background: #E2E8F0; padding: 2px 6px; border-radius: 4px;">{recipient_email}</code></div>
-          <div style="margin-bottom: 6px;"><strong>Receiving Notification Inbox:</strong> <code style="background: #E2E8F0; padding: 2px 6px; border-radius: 4px;">{recipient_email}</code></div>
-          <div style="color: #64748B; font-size: 12px; margin-top: 8px;">{admin_note}</div>
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #FAF8F5; padding: 24px;">
+      <div style="background: #FFFFFF; padding: 28px; border-radius: 14px; border: 1px solid #EEE9DF; max-width: 540px; margin: auto;">
+        <span style="background: #FEF3C7; color: #92400E; font-size: 11px; font-weight: bold; padding: 4px 10px; border-radius: 20px; text-transform: uppercase;">Security · Password Recovery</span>
+        <h2 style="color: #10264B; margin-top: 14px; margin-bottom: 8px;">Verification Code</h2>
+        <p style="color: #475569; font-size: 14px; line-height: 1.5;">
+          Hello <strong>{full_name}</strong>, use the verification code below to reset your portal password.
+        </p>
+        <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px; text-align: center; margin: 20px 0;">
+          <span style="font-family: monospace; font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #10264B;">{code}</span>
         </div>
-        
-        <p style="font-size: 13px; color: #64748B;">You can log in to the portal using your assigned portal password. (Note: Your portal password is separate from your personal email password).</p>
+        <p style="color: #B45309; font-size: 13px; font-weight: 600;">
+          Valid for {expires_minutes} minutes · Single-use only
+        </p>
+        <p style="color: #64748B; font-size: 12px; margin-top: 16px;">
+          If you did not initiate this request, please ignore this message. Your existing password remains unchanged.
+        </p>
       </div>
     </div>
     """
-    send_notification_email(recipient_email, subject, plain_text, html)
+    return send_notification_email(recipient_email, subject, plain_text, html)
 
+
+def send_pending_review_alert(
+    recipient_email: str,
+    trip_id: int,
+    trip_name: str,
+    operator_name: str,
+    operator_email: str,
+    grand_total: float,
+    destination: str = "",
+    duration_text: str = "",
+    submitted_at_str: str = "",
+) -> Dict[str, Any]:
+    review_link = _portal_url(f"/?trip_id={trip_id}&view=approval")
+    subject = f"Approval Required – Trip Cost Estimation – {trip_name}"
+    plain_text = (
+        f"Hello Super Admin,\n\n"
+        f"An operator has submitted a trip cost estimation for your approval.\n\n"
+        f"• Trip Name: {trip_name}\n"
+        f"• Trip ID: #{trip_id}\n"
+        f"• Requested By: {operator_name} ({operator_email})\n"
+        f"• Destination / Duration: {destination or 'N/A'} ({duration_text or 'N/A'})\n"
+        f"• Quoted Grand Total: INR {grand_total:,.2f}\n"
+        f"• Submitted At: {submitted_at_str}\n\n"
+        f"Review and approve/request changes in the portal:\n{review_link}\n\n"
+        f"— V-Explore Notification Service"
+    )
+    html = f"""
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #FAF8F5; padding: 24px;">
+      <div style="background: #FFFFFF; padding: 28px; border-radius: 14px; border: 1px solid #EEE9DF; max-width: 580px; margin: auto;">
+        <span style="background: #FEF3C7; color: #92400E; font-size: 11px; font-weight: bold; padding: 4px 10px; border-radius: 20px; text-transform: uppercase;">Approval Required</span>
+        <h2 style="color: #10264B; margin-top: 12px; margin-bottom: 4px;">{trip_name} <span style="color: #64748B; font-size: 14px; font-weight: 600;">(#{trip_id})</span></h2>
+        <p style="color: #475569; font-size: 14px; margin-top: 0;">Requested by <strong>{operator_name}</strong> ({operator_email})</p>
+        <table style="width: 100%; border-collapse: collapse; margin: 18px 0; background: #F8FAFC; border-radius: 10px; font-size: 13px;">
+          <tr><td style="padding: 10px 14px; color: #64748B; border-bottom: 1px solid #E2E8F0;">Destination &amp; Duration</td><td style="padding: 10px 14px; font-weight: 700; text-align: right; border-bottom: 1px solid #E2E8F0;">{destination or 'N/A'} · {duration_text or 'N/A'}</td></tr>
+          <tr><td style="padding: 10px 14px; color: #64748B; border-bottom: 1px solid #E2E8F0;">Submission Time</td><td style="padding: 10px 14px; font-weight: 600; text-align: right; border-bottom: 1px solid #E2E8F0;">{submitted_at_str}</td></tr>
+          <tr><td style="padding: 10px 14px; color: #64748B;">Quoted Package Total</td><td style="padding: 10px 14px; font-weight: 800; color: #047857; text-align: right; font-size: 15px;">₹{grand_total:,.2f}</td></tr>
+        </table>
+        <div style="text-align: center; margin-top: 22px;">
+          <a href="{review_link}" style="display: inline-block; background: #FACC15; color: #1E293B; font-weight: 700; font-size: 14px; padding: 12px 24px; border-radius: 10px; text-decoration: none;">Review Trip Cost Sheet</a>
+        </div>
+        <p style="font-size: 11px; color: #94A3B8; margin-top: 18px; text-align: center;">Authentication is required when opening the review link.</p>
+      </div>
+    </div>
+    """
+    return send_notification_email(recipient_email, subject, plain_text, html)
+
+
+def send_changes_requested_alert(
+    recipient_email: str,
+    trip_id: int,
+    trip_name: str,
+    approver_name: str,
+    comment: str,
+    reviewed_at_str: str = ""
+) -> Dict[str, Any]:
+    edit_link = _portal_url(f"/?trip_id={trip_id}")
+    subject = f"Approval Update – {trip_name}"
+    plain_text = (
+        f"Hello,\n\n"
+        f"Changes have been requested on your travel cost sheet '{trip_name}' (Trip ID: #{trip_id}) by {approver_name}.\n\n"
+        f"Required Changes / Comments:\n\"{comment}\"\n\n"
+        f"Reviewed At: {reviewed_at_str}\n\n"
+        f"Reopen and edit the trip here:\n{edit_link}\n\n"
+        f"— V-Explore Notification Service"
+    )
+    html = f"""
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #FAF8F5; padding: 24px;">
+      <div style="background: #FFFFFF; padding: 28px; border-radius: 14px; border: 1px solid #EEE9DF; max-width: 580px; margin: auto;">
+        <span style="background: #FEF3C7; color: #B45309; font-size: 11px; font-weight: bold; padding: 4px 10px; border-radius: 20px; text-transform: uppercase;">Changes Requested</span>
+        <h2 style="color: #10264B; margin-top: 12px; margin-bottom: 4px;">{trip_name} <span style="color: #64748B; font-size: 14px; font-weight: 600;">(#{trip_id})</span></h2>
+        <p style="color: #475569; font-size: 14px; margin-top: 0;">Reviewed by <strong>{approver_name}</strong> · {reviewed_at_str}</p>
+        <div style="background: #FFFBEB; border-left: 4px solid #F59E0B; padding: 14px; margin: 16px 0; color: #92400E; font-size: 14px; border-radius: 6px;">
+          <strong>Super Admin Comments:</strong><br/>
+          "{comment}"
+        </div>
+        <p style="font-size: 13px; color: #64748B;">Please update the cost sheet based on these remarks and click <strong>Request Approval</strong> again when ready.</p>
+        <div style="text-align: center; margin-top: 20px;">
+          <a href="{edit_link}" style="display: inline-block; background: #FACC15; color: #1E293B; font-weight: 700; font-size: 14px; padding: 12px 24px; border-radius: 10px; text-decoration: none;">Reopen &amp; Edit Trip</a>
+        </div>
+      </div>
+    </div>
+    """
+    return send_notification_email(recipient_email, subject, plain_text, html)
+
+
+def send_approved_alert(
+    recipient_email: str,
+    trip_id: int,
+    trip_name: str,
+    approver_name: str,
+    grand_total: float,
+    reviewed_at_str: str = ""
+) -> Dict[str, Any]:
+    trip_link = _portal_url(f"/?trip_id={trip_id}")
+    subject = f"Approval Update – {trip_name}"
+    plain_text = (
+        f"Hello,\n\n"
+        f"Your travel cost sheet '{trip_name}' (Trip ID: #{trip_id}) has been APPROVED by {approver_name}.\n"
+        f"Final Package Total: INR {grand_total:,.2f}\n"
+        f"Approved At: {reviewed_at_str}\n\n"
+        f"Open the approved trip in the portal:\n{trip_link}\n\n"
+        f"— V-Explore Notification Service"
+    )
+    html = f"""
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #FAF8F5; padding: 24px;">
+      <div style="background: #FFFFFF; padding: 28px; border-radius: 14px; border: 1px solid #EEE9DF; max-width: 580px; margin: auto;">
+        <span style="background: #D1FAE5; color: #065F46; font-size: 11px; font-weight: bold; padding: 4px 10px; border-radius: 20px; text-transform: uppercase;">Approved</span>
+        <h2 style="color: #10264B; margin-top: 12px; margin-bottom: 4px;">{trip_name} <span style="color: #64748B; font-size: 14px; font-weight: 600;">(#{trip_id})</span></h2>
+        <p style="color: #475569; font-size: 14px; margin-top: 0;">Approved by <strong>{approver_name}</strong> · {reviewed_at_str}</p>
+        <p style="font-size: 16px; font-weight: bold; color: #047857; margin: 16px 0;">Final Package Total: ₹{grand_total:,.2f}</p>
+        <p style="font-size: 13px; color: #64748B;">This cost sheet is now marked as Approved and ready for Excel export and client delivery.</p>
+        <div style="text-align: center; margin-top: 20px;">
+          <a href="{trip_link}" style="display: inline-block; background: #10264B; color: #FFFFFF; font-weight: 700; font-size: 14px; padding: 12px 24px; border-radius: 10px; text-decoration: none;">Open Trip</a>
+        </div>
+      </div>
+    </div>
+    """
+    return send_notification_email(recipient_email, subject, plain_text, html)
+
+
+def send_user_welcome_alert(recipient_email: str, full_name: str, user_type: str = "operator") -> Dict[str, Any]:
+    is_admin = user_type == "super_admin"
+    type_label = "Super Admin" if is_admin else "Operator"
+    subject = f"V-Explore Cost Sheet Portal Account Created ({type_label})"
+    plain_text = (
+        f"Hello {full_name},\n\n"
+        f"Your {type_label} account on the V-Explore Travel Cost Sheet Portal has been created.\n"
+        f"Login Email ID: {recipient_email}\n"
+        f"Portal URL: {_portal_url()}\n\n"
+        f"— V-Explore Notification Service"
+    )
+    html = f"""
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #FAF8F5; padding: 24px;">
+      <div style="background: #FFFFFF; padding: 28px; border-radius: 14px; border: 1px solid #EEE9DF; max-width: 540px; margin: auto;">
+        <span style="background: #E0E7FF; color: #3730A3; font-size: 11px; font-weight: bold; padding: 4px 10px; border-radius: 20px; text-transform: uppercase;">Account Created</span>
+        <h2 style="color: #10264B; margin-top: 12px;">Welcome to V-Explore</h2>
+        <p style="color: #475569; font-size: 14px;">Hello <strong>{full_name}</strong>, your <strong>{type_label}</strong> portal account is ready.</p>
+        <p style="color: #1E293B; font-size: 13px;"><strong>Login ID:</strong> {recipient_email}</p>
+        <div style="text-align: center; margin-top: 20px;">
+          <a href="{_portal_url()}" style="display: inline-block; background: #FACC15; color: #1E293B; font-weight: 700; font-size: 14px; padding: 12px 24px; border-radius: 10px; text-decoration: none;">Sign In to Portal</a>
+        </div>
+      </div>
+    </div>
+    """
+    return send_notification_email(recipient_email, subject, plain_text, html)

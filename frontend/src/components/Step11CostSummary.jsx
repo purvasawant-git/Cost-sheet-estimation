@@ -7,8 +7,8 @@ import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { getCurrencySymbol } from '../utils/currencies';
 
-export default function Step11CostSummary({ trip, onUpdateSummary, onPrev, onRefresh }) {
-  const { user, isSuperAdmin } = useAuth();
+export default function Step11CostSummary({ trip, canEditTrip = true, hasEditPermission = true, onUpdateSummary, onPrev, onRefresh }) {
+  const { isSuperAdmin } = useAuth();
   const summary = trip?.cost_summary || {};
 
   const currency = trip?.basic_info?.currency || 'INR';
@@ -47,6 +47,8 @@ export default function Step11CostSummary({ trip, onUpdateSummary, onPrev, onRef
   const [payingStudents, setPayingStudents] = useState(initialPayingCount);
 
   const [approvalComment, setApprovalComment] = useState('');
+  const [showChangesModal, setShowChangesModal] = useState(false);
+  const [changesCommentError, setChangesCommentError] = useState(null);
   const [submittingAction, setSubmittingAction] = useState(false);
 
   const tripIdRef = useRef(trip?.id);
@@ -146,6 +148,7 @@ export default function Step11CostSummary({ trip, onUpdateSummary, onPrev, onRef
       ? (updatedState.payingStudents === '' ? currentPayableCount : parseInt(updatedState.payingStudents) || currentPayableCount) 
       : currentPayableCount;
 
+    if (!canEditTrip) return;
     if (onUpdateSummary) {
       onUpdateSummary({
         margin_type: nextMarginType,
@@ -180,6 +183,7 @@ export default function Step11CostSummary({ trip, onUpdateSummary, onPrev, onRef
   };
 
   const handleMarginTypeToggle = (type) => {
+    if (!canEditTrip) return;
     setMarginType(type);
     if (type === 'amount') {
       const amt = (netCost * (activeMarginPercentage / 100)).toFixed(2);
@@ -193,6 +197,7 @@ export default function Step11CostSummary({ trip, onUpdateSummary, onPrev, onRef
   };
 
   const handleTcsTypeToggle = (type) => {
+    if (!canEditTrip) return;
     setTcsType(type);
     if (type === 'amount') {
       const amt = (postGstTotal * (activeTcsPercentage / 100)).toFixed(2);
@@ -214,6 +219,8 @@ export default function Step11CostSummary({ trip, onUpdateSummary, onPrev, onRef
         comment: finalComment
       });
       setApprovalComment('');
+      setShowChangesModal(false);
+      setChangesCommentError(null);
       alert(`Trip status successfully updated to: ${action}`);
       if (onRefresh) onRefresh();
     } catch (err) {
@@ -223,14 +230,18 @@ export default function Step11CostSummary({ trip, onUpdateSummary, onPrev, onRef
     }
   };
 
-  const handleRequestRevisionClick = () => {
+  const handleRequestChangesOpen = () => {
+    setChangesCommentError(null);
+    setShowChangesModal(true);
+  };
+
+  const handleRequestChangesSubmit = (e) => {
+    e.preventDefault();
     if (!approvalComment.trim()) {
-      const note = window.prompt("Please enter a revision note for the operator (explaining what needs to be changed):");
-      if (!note || !note.trim()) return;
-      handleApprovalAction('Revision Required', note.trim());
-    } else {
-      handleApprovalAction('Revision Required', approvalComment.trim());
+      setChangesCommentError('Please enter the specific changes or corrections required.');
+      return;
     }
+    handleApprovalAction('Changes Requested', approvalComment.trim());
   };
 
   const downloadExcel = () => {
@@ -452,6 +463,7 @@ export default function Step11CostSummary({ trip, onUpdateSummary, onPrev, onRef
                         type="number"
                         step="any"
                         min="0"
+                        disabled={!canEditTrip}
                         value={marginType === 'percentage' ? (marginPercentage !== undefined && marginPercentage !== null ? marginPercentage : '') : (marginAmount !== undefined && marginAmount !== null ? marginAmount : '')}
                         onChange={(e) => {
                           const val = e.target.value;
@@ -507,6 +519,7 @@ export default function Step11CostSummary({ trip, onUpdateSummary, onPrev, onRef
                     <input
                       type="number"
                       min="1"
+                      disabled={!canEditTrip}
                       value={payingStudents !== undefined && payingStudents !== null ? payingStudents : ''}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -608,6 +621,7 @@ export default function Step11CostSummary({ trip, onUpdateSummary, onPrev, onRef
                         type="number"
                         step="any"
                         min="0"
+                        disabled={!canEditTrip}
                         value={gstPercentage !== undefined && gstPercentage !== null ? gstPercentage : ''}
                         onChange={(e) => {
                           const val = e.target.value;
@@ -703,6 +717,7 @@ export default function Step11CostSummary({ trip, onUpdateSummary, onPrev, onRef
                           type="number"
                           step="any"
                           min="0"
+                          disabled={!canEditTrip}
                           value={tcsType === 'percentage' ? (tcsPercentage !== undefined && tcsPercentage !== null ? tcsPercentage : '') : (tcsAmount !== undefined && tcsAmount !== null ? tcsAmount : '')}
                           onChange={(e) => {
                             const val = e.target.value;
@@ -781,54 +796,71 @@ export default function Step11CostSummary({ trip, onUpdateSummary, onPrev, onRef
 
       {/* Approvals & Governance Card */}
       <div className="bg-white rounded-3xl border border-[#EEE9DF] p-6 sm:p-7 shadow-xs space-y-4">
-        <h3 className="font-serif text-lg font-bold text-[#10264B]">Approval Governance & Sign-off</h3>
+        <h3 className="font-serif text-lg font-bold text-[#10264B]">Trip Approval Workflow</h3>
         <p className="text-xs text-slate-500">
-          {isSuperAdmin 
-            ? "Super Admin decision authority: Review commercial build-up, apply adjustments, and approve or request revision."
-            : "Submit this cost sheet for Super Admin review and executive sign-off."}
+          {isSuperAdmin
+            ? "Super Admin review: inspect the trip cost estimation and either Approve or Request Changes with mandatory feedback."
+            : hasEditPermission
+              ? "When your cost estimation is ready, click Request Approval to notify Super Admin by email."
+              : "View-only access: only Super Admin or assigned editors can submit this trip for approval."}
         </p>
+
+        {trip?.status === 'Approved' && canEditTrip && (
+          <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-[11px] font-medium text-amber-900">
+            Note: Modifying an Approved trip invalidates its previous approval and returns status to Draft for fresh resubmission.
+          </div>
+        )}
 
         <div className="space-y-3">
           {isSuperAdmin && (
             <textarea
               rows="2"
               value={approvalComment}
-              onChange={(e) => setApprovalComment(e.target.value)}
-              placeholder="Add revision note or approval remarks for the operator..."
+              onChange={(e) => {
+                setApprovalComment(e.target.value);
+                if (changesCommentError) setChangesCommentError(null);
+              }}
+              placeholder="Optional remarks for Approve, or mandatory corrections if requesting changes..."
               className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
             />
           )}
 
           <div className="flex flex-wrap items-center gap-3">
-            {/* Operator Submissions (Draft or Revision Required) */}
-            {(!isSuperAdmin || trip?.status === 'Draft' || trip?.status === 'Revision Required') && (trip?.status === 'Draft' || trip?.status === 'Revision Required') && (
+            {/* Operator Request Approval (only operators with editing access when Draft or Changes Requested) */}
+            {!isSuperAdmin && hasEditPermission && (trip?.status === 'Draft' || trip?.status === 'Changes Requested') && (
               <button
                 type="button"
                 disabled={submittingAction}
-                onClick={() => handleApprovalAction('Pending Review', 'Submitted for review')}
+                onClick={() => handleApprovalAction('Pending Approval')}
                 className="flex items-center space-x-2 px-6 py-2.5 rounded-2xl bg-[#FACC15] hover:bg-[#EAB308] text-slate-900 font-bold text-xs shadow-sm transition-all cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>{trip?.status === 'Revision Required' ? 'Resubmit for Approval' : 'Submit for Approval'}</span>
+                <span>{trip?.status === 'Changes Requested' ? 'Resubmit – Request Approval' : 'Request Approval'}</span>
               </button>
             )}
 
             {/* Status Feedback for Operators */}
-            {!isSuperAdmin && trip?.status === 'Pending Review' && (
+            {!isSuperAdmin && !hasEditPermission && (
+              <div className="flex items-center space-x-2 px-4 py-2.5 rounded-2xl bg-slate-100 border border-slate-200 text-slate-700 font-semibold text-xs">
+                <span>View-Only Access · Cannot request approval</span>
+              </div>
+            )}
+
+            {!isSuperAdmin && trip?.status === 'Pending Approval' && (
               <div className="flex items-center space-x-2 px-4 py-2.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 font-bold text-xs shadow-2xs">
                 <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-                <span>Submitted · Awaiting Super Admin Review</span>
+                <span>Pending Approval · Awaiting Super Admin Review</span>
               </div>
             )}
 
             {!isSuperAdmin && trip?.status === 'Approved' && (
               <div className="flex items-center space-x-2 px-4 py-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-bold text-xs shadow-2xs">
                 <CheckCircle className="w-4 h-4 text-emerald-600" />
-                <span>Officially Approved by Super Admin (Final)</span>
+                <span>Approved by Super Admin</span>
               </div>
             )}
 
-            {/* Super Admin Exclusive: Exactly Two Buttons (Approve Trip & Request Revision) */}
+            {/* Super Admin Actions: Approve & Request Changes */}
             {isSuperAdmin && (
               <>
                 <button
@@ -838,36 +870,112 @@ export default function Step11CostSummary({ trip, onUpdateSummary, onPrev, onRef
                   className="flex items-center space-x-2 px-6 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
                 >
                   <CheckCircle className="w-3.5 h-3.5" />
-                  <span>Approve Trip</span>
+                  <span>Approve</span>
                 </button>
 
                 <button
                   type="button"
                   disabled={submittingAction}
-                  onClick={handleRequestRevisionClick}
+                  onClick={handleRequestChangesOpen}
                   className="flex items-center space-x-2 px-6 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                  <span>Request Revision</span>
+                  <span>Request Changes</span>
                 </button>
               </>
             )}
           </div>
         </div>
 
-        {/* Audit Log Approvals History */}
+        {/* Mandatory Request Changes Modal */}
+        {showChangesModal && (
+          <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+            <form
+              onSubmit={handleRequestChangesSubmit}
+              className="bg-white rounded-3xl border border-[#EEE9DF] max-w-lg w-full p-6 shadow-xl space-y-4"
+            >
+              <div>
+                <h4 className="font-serif text-xl font-bold text-[#10264B]">Request Changes</h4>
+                <p className="text-xs text-slate-500 mt-1">
+                  Specify the required changes or corrections. These comments will be emailed directly to the operator.
+                </p>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Required Changes / Comments <span className="text-red-500">*</span>
+                </label>
+                <textarea
+                  rows="4"
+                  required
+                  autoFocus
+                  value={approvalComment}
+                  onChange={(e) => {
+                    setApprovalComment(e.target.value);
+                    if (changesCommentError) setChangesCommentError(null);
+                  }}
+                  placeholder="Enter specific changes or corrections required..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
+                />
+                {changesCommentError && (
+                  <p className="text-xs text-red-600 font-medium mt-1">{changesCommentError}</p>
+                )}
+              </div>
+              <div className="flex justify-end space-x-2">
+                <button
+                  type="button"
+                  onClick={() => setShowChangesModal(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingAction}
+                  className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-xs cursor-pointer"
+                >
+                  {submittingAction ? 'Submitting...' : 'Submit Change Request'}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {/* Approval History Table */}
         {trip?.approvals && trip.approvals.length > 0 && (
           <div className="pt-4 border-t border-slate-100 space-y-2">
-            <h5 className="text-xs font-bold text-slate-500 uppercase tracking-wider">Approval Audit Trail</h5>
+            <h5 className="text-xs font-bold text-slate-500 uppercase tracking-wider">Approval History</h5>
             <div className="space-y-2">
               {trip.approvals.map((appr) => (
-                <div key={appr.id} className="text-xs p-3 rounded-xl bg-slate-50 border border-slate-200 flex justify-between items-center">
-                  <div>
-                    <span className="font-bold text-slate-800">{appr.approver?.full_name || 'System Admin'}</span>
-                    <span className="text-slate-500 ml-2">actioned: <strong className="text-amber-800">{appr.action}</strong></span>
-                    {appr.comment && <p className="text-slate-600 mt-0.5 italic">"{appr.comment}"</p>}
+                <div key={appr.id} className="text-xs p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center space-x-2">
+                      <span className="font-mono text-[11px] text-slate-500">Trip #{appr.trip_id}</span>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        appr.action === 'Approved' ? 'bg-emerald-100 text-emerald-800' :
+                        appr.action === 'Changes Requested' ? 'bg-orange-100 text-orange-800' :
+                        'bg-amber-100 text-amber-800'
+                      }`}>
+                        {appr.action}
+                      </span>
+                    </div>
+                    <span className="text-[11px] text-slate-400">
+                      {appr.reviewed_at ? `Reviewed: ${new Date(appr.reviewed_at).toLocaleString()}` : `Submitted: ${new Date(appr.submitted_at || appr.created_at).toLocaleString()}`}
+                    </span>
                   </div>
-                  <span className="text-slate-400">{new Date(appr.created_at).toLocaleString()}</span>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600">
+                    <span>
+                      Submitted by: <strong>{appr.submitted_by?.full_name || trip?.created_by?.full_name || 'Operator'}</strong>
+                      {appr.submitted_at && ` (${new Date(appr.submitted_at).toLocaleString()})`}
+                    </span>
+                    {appr.reviewed_by && (
+                      <span>
+                        Reviewed by: <strong>{appr.reviewed_by.full_name}</strong>
+                      </span>
+                    )}
+                  </div>
+                  {appr.comment && (
+                    <p className="text-slate-700 pt-1 italic">"{appr.comment}"</p>
+                  )}
                 </div>
               ))}
             </div>
