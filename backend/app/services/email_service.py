@@ -170,8 +170,8 @@ def _fmt_inr(value: float, dash_if_zero: bool = False) -> str:
     return f"{sign}{grouped}.{dec}"
 
 
-def _build_consolidation_rows(fs: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Build the 12-row Financial Consolidation & Apportionment table matching the Excel export."""
+def _build_consolidation_groups(fs: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Build grouped Financial Consolidation rows (without Basis/Note column) matching the email layout."""
     if not fs:
         return []
     paying = int(fs.get("paying_count") or 0)
@@ -202,223 +202,142 @@ def _build_consolidation_rows(fs: Optional[Dict[str, Any]]) -> List[Dict[str, An
 
     return [
         {
-            "label": "Total Direct Costs",
-            "rate": "-",
-            "note": "Sum of Travel, Accommodation, Meals, Activities, Visa & Insurance",
-            "total": _fmt_inr(direct_inr),
-            "per_pax": per_pax(direct_inr),
-            "highlight": False,
+            "heading": "DIRECT & OVERHEAD COSTS",
+            "rows": [
+                {"label": "Total Direct Costs", "rate": "-", "total": _fmt_inr(direct_inr), "per_pax": per_pax(direct_inr), "highlight": False},
+                {"label": "Operational Overheads", "rate": "-", "total": _fmt_inr(overheads, dash_if_zero=True), "per_pax": per_pax(overheads, dash_if_zero=True), "highlight": False},
+                {"label": "Subtotal (Net Cost)", "rate": "-", "total": _fmt_inr(subtotal), "per_pax": per_pax(subtotal), "highlight": False},
+            ],
         },
         {
-            "label": "Operational Overheads",
-            "rate": "-",
-            "note": "Operational, contingency & manager overheads",
-            "total": _fmt_inr(overheads, dash_if_zero=True),
-            "per_pax": per_pax(overheads, dash_if_zero=True),
-            "highlight": False,
+            "heading": "MARGIN",
+            "rows": [
+                {"label": "Company Margin", "rate": f"{margin_pct:.2f}%", "total": _fmt_inr(margin_amt), "per_pax": per_pax(margin_amt), "highlight": False, "rate_blue": True},
+                {"label": "Total Before Tax (Quoted Cost)", "rate": "-", "total": _fmt_inr(before_tax), "per_pax": per_pax(before_tax), "highlight": True},
+            ],
         },
         {
-            "label": "Subtotal (Net Cost)",
-            "rate": "-",
-            "note": "Direct Costs + Operational Overheads (in INR)",
-            "total": _fmt_inr(subtotal),
-            "per_pax": per_pax(subtotal),
-            "highlight": False,
+            "heading": "TAXES",
+            "rows": [
+                {"label": "Goods & Services Tax (GST)", "rate": f"{gst_pct:.2f}%", "total": _fmt_inr(gst_amt), "per_pax": per_pax(gst_amt), "highlight": False, "rate_blue": True},
+                {"label": "Tax Collected at Source (TCS)", "rate": "0.00%" if is_dom else f"{tcs_pct:.2f}%", "total": _fmt_inr(tcs_amt, dash_if_zero=is_dom), "per_pax": per_pax(tcs_amt, dash_if_zero=is_dom), "highlight": False, "rate_blue": not is_dom},
+                {"label": "GRAND TOTAL", "rate": "-", "total": _fmt_inr(grand_total), "per_pax": per_pax(grand_total), "highlight": True},
+            ],
         },
         {
-            "label": "Company Margin",
-            "rate": f"{margin_pct:.2f}%",
-            "note": "Margin applied on net subtotal",
-            "total": _fmt_inr(margin_amt),
-            "per_pax": per_pax(margin_amt),
-            "highlight": False,
-            "rate_blue": True,
-        },
-        {
-            "label": "Total Before Tax (Quoted Cost)",
-            "rate": "-",
-            "note": "Subtotal + Company Margin",
-            "total": _fmt_inr(before_tax),
-            "per_pax": per_pax(before_tax),
-            "highlight": True,
-        },
-        {
-            "label": "Goods & Services Tax (GST)",
-            "rate": f"{gst_pct:.2f}%",
-            "note": "GST applied on total quoted cost before tax",
-            "total": _fmt_inr(gst_amt),
-            "per_pax": per_pax(gst_amt),
-            "highlight": False,
-            "rate_blue": True,
-        },
-        {
-            "label": "Tax Collected at Source (TCS)",
-            "rate": "0.00%" if is_dom else f"{tcs_pct:.2f}%",
-            "note": "Domestic Tour: TCS not applicable (0%)" if is_dom else "International Tour: TCS applicable on (Quoted Cost + GST)",
-            "total": _fmt_inr(tcs_amt, dash_if_zero=is_dom),
-            "per_pax": per_pax(tcs_amt, dash_if_zero=is_dom),
-            "highlight": False,
-        },
-        {
-            "label": "GRAND TOTAL",
-            "rate": "-",
-            "note": "Total before tax + GST + TCS",
-            "total": _fmt_inr(grand_total),
-            "per_pax": per_pax(grand_total),
-            "highlight": True,
-        },
-        {
-            "label": "Total Paying Students (Institute Trip)" if is_inst else "Total Paying Pax (Commercial / FIT - Staff Excluded)",
-            "rate": "-",
-            "note": "Institute Trip: Only students are payable (faculty & staff costs absorbed)" if is_inst else "Commercial / FIT: Every member is payable except staff",
-            "total": str(paying),
-            "per_pax": "-",
-            "highlight": False,
-        },
-        {
-            "label": "COST PER STUDENT (BEFORE MARGIN & TAX)" if is_inst else "COST PER PAYING PAX (BEFORE MARGIN & TAX)",
-            "rate": "-",
-            "note": "Pure base net cost per paying student before margin & taxes" if is_inst else "Pure base net cost per paying participant before margin & taxes",
-            "total": _fmt_inr(subtotal),
-            "per_pax": _fmt_inr(cpp_before),
-            "highlight": True,
-        },
-        {
-            "label": "FINAL PRICE PER STUDENT (AFTER TAX)" if is_inst else "FINAL PRICE PER PAYING PAX (AFTER TAX)",
-            "rate": "-",
-            "note": "Final quoted price per paying student (incl. taxes)" if is_inst else "Final quoted price per paying participant (incl. taxes)",
-            "total": _fmt_inr(grand_total),
-            "per_pax": _fmt_inr(cpp_after),
-            "highlight": True,
-        },
-        {
-            "label": "Net Profit / Margin Realized",
-            "rate": "-",
-            "note": "Company Margin Amount (= Paying Pax × Margin per Pax)",
-            "total": _fmt_inr(net_profit),
-            "per_pax": per_pax(net_profit),
-            "highlight": False,
+            "heading": "PER STUDENT & PROFIT" if is_inst else "PER PAYING PAX & PROFIT",
+            "rows": [
+                {"label": "Total Paying Students" if is_inst else "Total Paying Pax", "rate": "-", "total": str(paying), "per_pax": "-", "highlight": False},
+                {"label": "Cost Per Student (Before Margin & Tax)" if is_inst else "Cost Per Paying Pax (Before Margin & Tax)", "rate": "-", "total": _fmt_inr(subtotal), "per_pax": _fmt_inr(cpp_before), "highlight": True},
+                {"label": "Final Price Per Student (After Tax)" if is_inst else "Final Price Per Paying Pax (After Tax)", "rate": "-", "total": _fmt_inr(grand_total), "per_pax": _fmt_inr(cpp_after), "highlight": True},
+                {"label": "Net Profit / Margin Realized", "rate": "-", "total": _fmt_inr(net_profit), "per_pax": per_pax(net_profit), "highlight": False},
+            ],
         },
     ]
 
 
 def _render_trip_email_sections(
-    badge_text: str,
-    badge_bg: str,
-    badge_color: str,
-    trip_id: int,
     trip_name: str,
-    subtitle_html: str,
+    recipient_name: str,
+    message_html: str,
     action_label: str,
     action_url: str,
-    action_bg: str,
-    action_color: str,
-    grand_total: float,
     trip_meta: Optional[Dict[str, Any]] = None,
     financial_summary: Optional[Dict[str, Any]] = None,
-    extra_notice_html: str = "",
+    comment_text: str = "",
 ) -> str:
     esc = html_lib.escape
     meta = trip_meta or {}
     fs = financial_summary or {}
 
     is_inst = bool(fs.get("is_institute", meta.get("is_institute", True)))
-    per_pax_label = "Per Student (INR)" if is_inst else "Per Paying Pax (INR)"
+    per_pax_label = "Per Student" if is_inst else "Per Payable"
 
-    cat_name = meta.get("category_name") or "N/A"
-    type_name = meta.get("trip_type_name") or "N/A"
-    mode_name = "DMC Trip" if meta.get("is_dmc") else "Standard Trip"
-    destination = meta.get("destination") or "N/A"
-    duration_text = meta.get("duration_text") or "N/A"
+    comment_html = ""
+    clean_comment = (comment_text or "").strip()
+    if clean_comment:
+        comment_html = f"""
+        <div style="background:#FEF3C7;border-radius:10px;padding:14px 16px;margin:0 0 18px 0;">
+          <div style="font-size:11px;font-weight:800;letter-spacing:0.6px;color:#0F172A;text-transform:uppercase;margin-bottom:4px;">
+            Super Admin Comments
+          </div>
+          <div style="font-size:13px;color:#334155;line-height:1.45;">
+            &ldquo;{esc(clean_comment)}&rdquo;
+          </div>
+        </div>
+        """
 
-    rows = _build_consolidation_rows(fs) if fs else []
+    groups = _build_consolidation_groups(fs) if fs else []
     table_html = ""
-    if rows:
-        row_trs = []
-        for r in rows:
-            bg = "#FEF3C7" if r["highlight"] else "#FFFFFF"
-            fw = "700" if r["highlight"] else "500"
-            rate_color = "#1D4ED8" if r.get("rate_blue") else "#334155"
-            rate_fw = "700" if r.get("rate_blue") else "500"
-            row_trs.append(
-                f"<tr style='background:{bg};'>"
-                f"<td style='padding:7px 10px;border-bottom:1px solid #E2E8F0;font-weight:{fw};color:#0F172A;'>{esc(r['label'])}</td>"
-                f"<td style='padding:7px 8px;border-bottom:1px solid #E2E8F0;text-align:center;font-weight:{rate_fw};color:{rate_color};white-space:nowrap;'>{esc(r['rate'])}</td>"
-                f"<td style='padding:7px 10px;border-bottom:1px solid #E2E8F0;color:#64748B;font-style:italic;font-size:11px;'>{esc(r['note'])}</td>"
-                f"<td style='padding:7px 10px;border-bottom:1px solid #E2E8F0;text-align:right;font-weight:700;color:#0F172A;white-space:nowrap;'>{esc(r['total'])}</td>"
-                f"<td style='padding:7px 10px;border-bottom:1px solid #E2E8F0;text-align:right;font-weight:700;color:#0F172A;white-space:nowrap;'>{esc(r['per_pax'])}</td>"
+    if groups:
+        body_trs = []
+        for g in groups:
+            body_trs.append(
+                f"<tr>"
+                f"<td colspan='4' style='padding:14px 4px 6px 4px;font-size:11px;font-weight:800;letter-spacing:0.8px;color:#A16207;text-transform:uppercase;border-bottom:2px solid #EAB308;'>"
+                f"{esc(g['heading'])}"
+                f"</td>"
                 f"</tr>"
             )
+            for r in g["rows"]:
+                bg = "#FEF9E7" if r["highlight"] else "#FFFFFF"
+                fw = "700" if r["highlight"] else "500"
+                rate_color = "#1D4ED8" if r.get("rate_blue") else "#64748B"
+                rate_fw = "600" if r.get("rate_blue") else "500"
+                body_trs.append(
+                    f"<tr style='background:{bg};'>"
+                    f"<td style='padding:9px 8px;border-bottom:1px solid #E2E8F0;font-weight:{fw};color:#0F172A;'>{esc(r['label'])}</td>"
+                    f"<td style='padding:9px 8px;border-bottom:1px solid #E2E8F0;text-align:center;font-weight:{rate_fw};color:{rate_color};white-space:nowrap;'>{esc(r['rate'])}</td>"
+                    f"<td style='padding:9px 8px;border-bottom:1px solid #E2E8F0;text-align:right;font-weight:700;color:#0F172A;white-space:nowrap;'>{esc(r['total'])}</td>"
+                    f"<td style='padding:9px 8px;border-bottom:1px solid #E2E8F0;text-align:right;font-weight:700;color:#0F172A;white-space:nowrap;'>{esc(r['per_pax'])}</td>"
+                    f"</tr>"
+                )
         table_html = f"""
-        <table style="width:100%;border-collapse:collapse;font-size:12px;border:1px solid #CBD5E1;margin-top:14px;">
+        <table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:8px;">
           <thead>
-            <tr style="background:#FEF3C7;">
-              <th colspan="5" style="padding:8px 10px;text-align:left;font-weight:800;font-size:12px;color:#10264B;border-bottom:1px solid #CBD5E1;text-transform:uppercase;">
-                Financial Consolidation &amp; Apportionment
-              </th>
-            </tr>
-            <tr style="background:#10264B;color:#FFFFFF;">
-              <th style="padding:8px 10px;text-align:left;font-weight:700;">Financial Line Item</th>
-              <th style="padding:8px 8px;text-align:center;font-weight:700;white-space:nowrap;">Rate / %</th>
-              <th style="padding:8px 10px;text-align:left;font-weight:700;">Basis Note &amp; Formula Apportionment</th>
-              <th style="padding:8px 10px;text-align:right;font-weight:700;white-space:nowrap;">Total Amount (INR)</th>
-              <th style="padding:8px 10px;text-align:right;font-weight:700;white-space:nowrap;">{esc(per_pax_label)}</th>
+            <tr>
+              <th style="padding:8px;text-align:left;font-weight:600;color:#475569;border-bottom:1px solid #CBD5E1;">Item</th>
+              <th style="padding:8px;text-align:center;font-weight:600;color:#475569;border-bottom:1px solid #CBD5E1;white-space:nowrap;">Rate</th>
+              <th style="padding:8px;text-align:right;font-weight:600;color:#475569;border-bottom:1px solid #CBD5E1;white-space:nowrap;">Total (INR)</th>
+              <th style="padding:8px;text-align:right;font-weight:600;color:#475569;border-bottom:1px solid #CBD5E1;white-space:nowrap;">{esc(per_pax_label)}</th>
             </tr>
           </thead>
           <tbody>
-            {''.join(row_trs)}
+            {''.join(body_trs)}
           </tbody>
         </table>
         """
 
     return f"""
-    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#FAF8F5;padding:20px;">
-      <div style="background:#FFFFFF;padding:24px;border-radius:10px;border:1px solid #E2E8F0;max-width:740px;margin:auto;">
-        <span style="background:{badge_bg};color:{badge_color};font-size:11px;font-weight:700;padding:3px 10px;border-radius:16px;text-transform:uppercase;">{esc(badge_text)}</span>
-        <h2 style="color:#10264B;margin:10px 0 4px 0;font-size:20px;">{esc(trip_name)} <span style="color:#64748B;font-size:13px;font-weight:600;">(#{trip_id})</span></h2>
-        <p style="color:#475569;font-size:13px;margin:0 0 6px 0;">{subtitle_html}</p>
-        <p style="color:#64748B;font-size:12px;margin:0 0 14px 0;">
-          {esc(cat_name)} &middot; {esc(type_name)} &middot; {esc(mode_name)} &middot; {esc(destination)} ({esc(duration_text)})
-        </p>
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#FFFFFF;width:100%;margin:0;padding:20px 24px;box-sizing:border-box;">
+      <h2 style="color:#10264B;margin:0 0 12px 0;font-size:22px;font-weight:700;">{esc(trip_name)}</h2>
+      <p style="margin:0 0 8px 0;font-size:14px;color:#334155;">Hello {esc(recipient_name)},</p>
+      <p style="margin:0 0 16px 0;font-size:14px;line-height:1.5;color:#475569;">{message_html}</p>
 
-        {extra_notice_html}
-        {table_html}
+      {comment_html}
+      {table_html}
 
-        <div style="text-align:center;margin-top:20px;">
-          <a href="{action_url}" style="display:inline-block;background:{action_bg};color:{action_color};font-weight:700;font-size:13px;padding:11px 22px;border-radius:8px;text-decoration:none;">{esc(action_label)}</a>
-        </div>
-        <p style="font-size:11px;color:#94A3B8;margin-top:16px;text-align:center;">
-          This is an autogenerated email. Please do not respond.
-        </p>
+      <div style="text-align:center;margin-top:24px;">
+        <a href="{action_url}" style="display:inline-block;background:#FACC15;color:#1E293B;font-weight:700;font-size:14px;padding:12px 28px;border-radius:8px;text-decoration:none;">{esc(action_label)}</a>
       </div>
+      <p style="font-size:13px;color:#64748B;margin:18px 0 0 0;text-align:center;">
+        Kindly note: this is an autogenerated email. Please do not respond to it.
+      </p>
     </div>
     """
 
 
 def _build_plain_text_consolidation(
-    trip_meta: Optional[Dict[str, Any]],
     financial_summary: Optional[Dict[str, Any]],
 ) -> str:
-    meta = trip_meta or {}
     fs = financial_summary or {}
-    lines: List[str] = []
-    if meta:
-        lines.append(
-            f"Classification: {meta.get('category_name') or 'N/A'} | "
-            f"{meta.get('trip_type_name') or 'N/A'} | "
-            f"{'DMC Trip' if meta.get('is_dmc') else 'Standard Trip'}"
-        )
-        lines.append(f"Destination / Duration: {meta.get('destination') or 'N/A'} ({meta.get('duration_text') or 'N/A'})")
-    if fs:
-        paying = int(fs.get("paying_count") or 0)
-        cpp_after = float(fs.get("cost_per_pax_after_tax") or 0.0)
-        grand = float(fs.get("grand_total") or 0.0)
-        lines.append(f"Final Rate Per {'Student' if fs.get('is_institute', True) else 'Pax'}: INR {_fmt_inr(cpp_after)}")
-        lines.append(f"Grand Total (After Tax): INR {_fmt_inr(grand)} ({paying} Paying)")
-        lines.append("")
-        lines.append("4. FINANCIAL CONSOLIDATION & APPORTIONMENT")
-        for r in _build_consolidation_rows(fs):
-            lines.append(f"- {r['label']} [{r['rate']}]: Total INR {r['total']} | Per Pax INR {r['per_pax']}")
+    if not fs:
+        return ""
+    lines: List[str] = ["FINANCIAL SUMMARY"]
+    for g in _build_consolidation_groups(fs):
+        lines.append(f"\n[{g['heading']}]")
+        for r in g["rows"]:
+            lines.append(f"- {r['label']} ({r['rate']}): Total INR {r['total']} | Per Pax INR {r['per_pax']}")
     return "\n".join(lines)
 
 
@@ -434,42 +353,33 @@ def send_pending_review_alert(
     submitted_at_str: str = "",
     trip_meta: Optional[Dict[str, Any]] = None,
     financial_summary: Optional[Dict[str, Any]] = None,
+    recipient_name: str = "Super Admin",
 ) -> Dict[str, Any]:
     review_link = _portal_url(f"/?trip_id={trip_id}&view=approval")
     subject = f"Approval Required – Trip Cost Estimation – {trip_name}"
-    meta = {**(trip_meta or {})}
-    if destination and not meta.get("destination"):
-        meta["destination"] = destination
-    if duration_text and not meta.get("duration_text"):
-        meta["duration_text"] = duration_text
-
-    plain_breakdown = _build_plain_text_consolidation(meta, financial_summary)
+    plain_breakdown = _build_plain_text_consolidation(financial_summary)
     plain_text = (
-        f"Hello Super Admin,\n\n"
-        f"An operator has submitted a trip cost estimation for your approval.\n\n"
-        f"Trip Name: {trip_name} (#{trip_id})\n"
-        f"Requested By: {operator_name} ({operator_email})\n"
-        f"Submitted At: {submitted_at_str}\n"
-        f"{plain_breakdown or f'Quoted Grand Total: INR {_fmt_inr(grand_total)}'}\n\n"
-        f"Review and approve/request changes in the portal:\n{review_link}\n\n"
-        f"This is an autogenerated email. Please do not respond.\n"
+        f"Hello {recipient_name},\n\n"
+        f"The cost sheet for {trip_name} has been submitted by {operator_name} ({operator_email}) for approval.\n"
+        f"Please go through the financial summary below, then open the trip to review and approve.\n\n"
+        f"{plain_breakdown or f'Grand Total: INR {_fmt_inr(grand_total)}'}\n\n"
+        f"Open the trip in the portal:\n{review_link}\n\n"
+        f"Kindly note: this is an autogenerated email. Please do not respond to it.\n"
         f"— V-Explore Notification Service"
     )
     esc = html_lib.escape
-    subtitle_html = f"Requested by <strong>{esc(operator_name)}</strong> ({esc(operator_email)}) · {esc(submitted_at_str)}"
+    message_html = (
+        f"The cost sheet for <strong>{esc(trip_name)}</strong> has been submitted by "
+        f"<strong>{esc(operator_name)}</strong> ({esc(operator_email)}) for <strong>approval</strong>. "
+        f"Please go through the financial summary below, then open the trip to review and approve."
+    )
     html = _render_trip_email_sections(
-        badge_text="Approval Required",
-        badge_bg="#FEF3C7",
-        badge_color="#92400E",
-        trip_id=trip_id,
         trip_name=trip_name,
-        subtitle_html=subtitle_html,
-        action_label="Review & Approve in Portal",
+        recipient_name=recipient_name or "Super Admin",
+        message_html=message_html,
+        action_label="Review & Approve Trip",
         action_url=review_link,
-        action_bg="#FACC15",
-        action_color="#1E293B",
-        grand_total=grand_total,
-        trip_meta=meta,
+        trip_meta=trip_meta,
         financial_summary=financial_summary,
     )
     return send_notification_email(recipient_email, subject, plain_text, html)
@@ -485,42 +395,37 @@ def send_changes_requested_alert(
     grand_total: float = 0.0,
     trip_meta: Optional[Dict[str, Any]] = None,
     financial_summary: Optional[Dict[str, Any]] = None,
+    recipient_name: str = "Team",
 ) -> Dict[str, Any]:
     edit_link = _portal_url(f"/?trip_id={trip_id}")
     subject = f"Approval Update – Changes Requested – {trip_name}"
-    plain_breakdown = _build_plain_text_consolidation(trip_meta, financial_summary)
+    plain_breakdown = _build_plain_text_consolidation(financial_summary)
+    comment_block = f"\nSuper Admin Comments:\n\"{comment}\"\n" if (comment or "").strip() else ""
     plain_text = (
-        f"Hello,\n\n"
-        f"Changes have been requested on your travel cost sheet '{trip_name}' (Trip ID: #{trip_id}) by {approver_name}.\n\n"
-        f"Required Changes / Comments:\n\"{comment}\"\n\n"
-        f"Reviewed At: {reviewed_at_str}\n"
+        f"Hello {recipient_name},\n\n"
+        f"The cost sheet for {trip_name} has been reviewed by {approver_name} and changes have been requested.\n"
+        f"Please go through the comments and financial summary below, then reopen the trip to make the updates.\n"
+        f"{comment_block}\n"
         f"{(plain_breakdown + chr(10) + chr(10)) if plain_breakdown else ''}"
         f"Reopen and edit the trip here:\n{edit_link}\n\n"
-        f"This is an autogenerated email. Please do not respond.\n"
+        f"Kindly note: this is an autogenerated email. Please do not respond to it.\n"
         f"— V-Explore Notification Service"
     )
     esc = html_lib.escape
-    subtitle_html = f"Reviewed by <strong>{esc(approver_name)}</strong> · {esc(reviewed_at_str)}"
-    extra_notice = (
-        f"<div style='background:#FFFBEB;border-left:4px solid #F59E0B;padding:14px;margin:0 0 16px 0;color:#92400E;font-size:13px;border-radius:6px;'>"
-        f"<strong>Super Admin Comments:</strong><br/>\"{esc(comment)}\""
-        f"</div>"
+    message_html = (
+        f"The cost sheet for <strong>{esc(trip_name)}</strong> has been reviewed by "
+        f"<strong>{esc(approver_name)}</strong> and <strong>changes have been requested</strong>. "
+        f"Please go through the comments and financial summary below, then reopen the trip to make the updates."
     )
     html = _render_trip_email_sections(
-        badge_text="Changes Requested",
-        badge_bg="#FEF3C7",
-        badge_color="#B45309",
-        trip_id=trip_id,
         trip_name=trip_name,
-        subtitle_html=subtitle_html,
+        recipient_name=recipient_name or "Team",
+        message_html=message_html,
         action_label="Reopen & Edit Trip",
         action_url=edit_link,
-        action_bg="#FACC15",
-        action_color="#1E293B",
-        grand_total=grand_total,
         trip_meta=trip_meta,
         financial_summary=financial_summary,
-        extra_notice_html=extra_notice,
+        comment_text=comment,
     )
     return send_notification_email(recipient_email, subject, plain_text, html)
 
@@ -534,33 +439,32 @@ def send_approved_alert(
     reviewed_at_str: str = "",
     trip_meta: Optional[Dict[str, Any]] = None,
     financial_summary: Optional[Dict[str, Any]] = None,
+    recipient_name: str = "Team",
 ) -> Dict[str, Any]:
     trip_link = _portal_url(f"/?trip_id={trip_id}")
     subject = f"Approval Update – Approved – {trip_name}"
-    plain_breakdown = _build_plain_text_consolidation(trip_meta, financial_summary)
+    plain_breakdown = _build_plain_text_consolidation(financial_summary)
     plain_text = (
-        f"Hello,\n\n"
-        f"Your travel cost sheet '{trip_name}' (Trip ID: #{trip_id}) has been APPROVED by {approver_name}.\n"
-        f"Approved At: {reviewed_at_str}\n"
-        f"{plain_breakdown or f'Final Package Total: INR {_fmt_inr(grand_total)}'}\n\n"
-        f"Open the approved trip in the portal:\n{trip_link}\n\n"
-        f"This is an autogenerated email. Please do not respond.\n"
+        f"Hello {recipient_name},\n\n"
+        f"The cost sheet for {trip_name} has been reviewed by {approver_name} and has been APPROVED.\n"
+        f"Please go through the financial summary below, then open the trip to export and deliver.\n\n"
+        f"{plain_breakdown or f'Grand Total: INR {_fmt_inr(grand_total)}'}\n\n"
+        f"Open the trip in the portal:\n{trip_link}\n\n"
+        f"Kindly note: this is an autogenerated email. Please do not respond to it.\n"
         f"— V-Explore Notification Service"
     )
     esc = html_lib.escape
-    subtitle_html = f"Approved by <strong>{esc(approver_name)}</strong> · {esc(reviewed_at_str)}"
+    message_html = (
+        f"The cost sheet for <strong>{esc(trip_name)}</strong> has been reviewed by "
+        f"<strong>{esc(approver_name)}</strong> and has been <strong>approved</strong>. "
+        f"Please go through the financial summary below, then open the trip to export and deliver."
+    )
     html = _render_trip_email_sections(
-        badge_text="Approved",
-        badge_bg="#D1FAE5",
-        badge_color="#065F46",
-        trip_id=trip_id,
         trip_name=trip_name,
-        subtitle_html=subtitle_html,
-        action_label="Open Approved Cost Sheet",
+        recipient_name=recipient_name or "Team",
+        message_html=message_html,
+        action_label="Open Approved Trip",
         action_url=trip_link,
-        action_bg="#10264B",
-        action_color="#FFFFFF",
-        grand_total=grand_total,
         trip_meta=trip_meta,
         financial_summary=financial_summary,
     )

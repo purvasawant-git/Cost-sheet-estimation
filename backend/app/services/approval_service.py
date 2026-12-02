@@ -203,14 +203,14 @@ def record_approval_action(
 
     if normalized_action == "Pending Approval":
         super_admins = db.query(User).filter(User.user_type == "super_admin", User.is_active == True).all()
-        recipients = {sa.email.strip().lower(): sa.email for sa in super_admins if sa.email}
+        recipients = {sa.email.strip().lower(): (sa.email, sa.full_name or "Super Admin") for sa in super_admins if sa.email}
         if settings.SUPER_ADMIN_EMAIL and settings.SUPER_ADMIN_EMAIL.strip():
             env_sa = settings.SUPER_ADMIN_EMAIL.strip()
-            recipients.setdefault(env_sa.lower(), env_sa)
+            recipients.setdefault(env_sa.lower(), (env_sa, "Super Admin"))
 
-        for recipient in recipients.values():
+        for recipient_email, recipient_name in recipients.values():
             send_pending_review_alert(
-                recipient_email=recipient,
+                recipient_email=recipient_email,
                 trip_id=trip.id,
                 trip_name=trip.trip_name,
                 operator_name=user.full_name,
@@ -221,6 +221,7 @@ def record_approval_action(
                 submitted_at_str=timestamp_str,
                 trip_meta=trip_meta,
                 financial_summary=financial_summary,
+                recipient_name=recipient_name,
             )
 
     elif normalized_action == "Changes Requested" and notify_operator and notify_operator.email:
@@ -234,6 +235,7 @@ def record_approval_action(
             grand_total=grand_total,
             trip_meta=trip_meta,
             financial_summary=financial_summary,
+            recipient_name=notify_operator.full_name or "Team",
         )
 
     elif normalized_action == "Approved" and notify_operator and notify_operator.email:
@@ -246,6 +248,7 @@ def record_approval_action(
             reviewed_at_str=timestamp_str,
             trip_meta=trip_meta,
             financial_summary=financial_summary,
+            recipient_name=notify_operator.full_name or "Team",
         )
 
     return approval
