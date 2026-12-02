@@ -102,9 +102,9 @@ export default function Login() {
         {/* Branding */}
         <div className="text-center">
           <img
-            src="/vexplore-logo.png"
+            src="/vexplore-logo.png?v=2"
             alt="V-explore."
-            className="h-20 sm:h-24 w-auto mx-auto object-contain mix-blend-multiply select-none"
+            className="h-16 sm:h-20 w-auto mx-auto object-contain select-none"
           />
           <p className="text-xs text-slate-500 mt-2">Enterprise Travel Cost Modeling &amp; ERP</p>
         </div>

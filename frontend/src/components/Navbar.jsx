@@ -35,9 +35,9 @@ export default function Navbar({ activeView, setActiveView, onNewTrip }) {
         {/* Left Branding */}
         <div className="flex items-center shrink-0 cursor-pointer" onClick={() => setActiveView('trips')}>
           <img
-            src="/vexplore-logo.png"
+            src="/vexplore-logo.png?v=2"
             alt="V-explore."
-            className="h-11 sm:h-12 w-auto object-contain mix-blend-multiply select-none"
+            className="h-10 sm:h-11 w-auto object-contain select-none"
           />
         </div>
 
