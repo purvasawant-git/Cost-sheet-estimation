@@ -455,7 +455,7 @@ export default function Step3Participants({ trip, onSave, onNext, onPrev }) {
             <input
               type="number"
               min="0"
-              placeholder="00.00"
+              placeholder="0"
               value={countVal !== undefined && countVal !== null && countVal !== '' && countVal !== 0 ? countVal : ''}
               onChange={(e) => handleNumberChange(countField, roomTypeField, remainderModeField, e.target.value)}
               className="w-16 text-center px-2 py-1.5 rounded-xl border border-slate-300 font-bold text-slate-800 text-sm bg-white placeholder:text-slate-300 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
@@ -526,20 +526,8 @@ export default function Step3Participants({ trip, onSave, onNext, onPrev }) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="text-xs font-bold text-amber-800 uppercase tracking-wider mb-0.5">
-            STEP 2 · PARTICIPANTS & ROSTER
+            STEP 2 · PARTICIPANTS &amp; ROSTER
           </div>
-          <p className="text-xs text-slate-500 font-medium">
-            Strict gender & role segregated PNC allocation · {grandTotalPax} pax total
-            <span className="mx-1.5 text-slate-300">•</span>
-            {isCommercialOrFit ? (
-              <span className="font-semibold text-emerald-700">{totalStudents + totalFaculty} Paying Pax (Kids & Adults) · {totalStaff} Staff (Absorbed)</span>
-            ) : (
-              <span className="font-semibold text-amber-800">{totalStudents} Paying Students · {totalFaculty + totalStaff} Faculty & Staff (Absorbed)</span>
-            )}
-            {Number(formData.foc_count || 0) > 0 && (
-              <span className="font-semibold text-emerald-700 ml-1.5">• {formData.foc_count} FOC (Free Accommodation)</span>
-            )}
-          </p>
         </div>
 
         <div className="flex items-center space-x-3">
@@ -649,7 +637,7 @@ export default function Step3Participants({ trip, onSave, onNext, onPrev }) {
               <div>
                 <div className="flex items-center space-x-1.5">
                   <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                  <h4 className="font-bold text-slate-900 text-sm tracking-tight">FOC Count (Non-Paying)</h4>
+                  <h4 className="font-bold text-slate-900 text-sm tracking-tight">FOC Count</h4>
                 </div>
                 <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider block mt-0.5">
                   FREE ACCOMMODATION (COMPLIMENTARY)
@@ -659,7 +647,7 @@ export default function Step3Participants({ trip, onSave, onNext, onPrev }) {
                 <input
                   type="number"
                   min="0"
-                  placeholder="00.00"
+                  placeholder="0"
                   value={formData.foc_count === '' ? '' : formData.foc_count}
                   onChange={(e) => {
                     const val = e.target.value === '' ? '' : Math.max(0, parseInt(e.target.value) || 0);
@@ -788,9 +776,7 @@ export default function Step3Participants({ trip, onSave, onNext, onPrev }) {
                 <td className="py-3 px-3 text-center text-sm font-bold text-slate-900">
                   {grandTotalPax} Pax
                 </td>
-                <td className="py-3 px-3 text-slate-400 text-xs font-semibold">
-                  Aggregate PNC Requirement
-                </td>
+                <td className="py-3 px-3"></td>
                 <td className="py-3 px-3 text-center text-sm font-bold text-blue-700">
                   {aggSingle}
                 </td>

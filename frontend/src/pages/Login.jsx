@@ -101,16 +101,12 @@ export default function Login() {
         
         {/* Branding */}
         <div className="text-center">
-          <div className="w-16 h-16 rounded-full bg-[#F59E0B] mx-auto flex items-center justify-center text-white shadow-md font-bold text-2xl mb-4">
-            V
-          </div>
-          <h2 className="font-serif text-3xl font-bold tracking-tight text-[#10264B]">
-            V-explore<span className="text-[#F59E0B]">.</span>
-          </h2>
-          <p className="font-script text-[#D97706] text-lg font-medium mt-1">
-            traveling with us, is always a plus!
-          </p>
-          <p className="text-xs text-slate-500 mt-2">Enterprise Travel Cost Modeling & ERP</p>
+          <img
+            src="/vexplore-logo.png"
+            alt="V-explore."
+            className="h-20 sm:h-24 w-auto mx-auto object-contain mix-blend-multiply select-none"
+          />
+          <p className="text-xs text-slate-500 mt-2">Enterprise Travel Cost Modeling &amp; ERP</p>
         </div>
 
         {/* Auth Card */}

@@ -229,12 +229,6 @@ export default function TripEditor({ tripId, initialStep = 1, onBackToList }) {
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#10264B] tracking-tight break-words">
             {trip?.trip_name || 'Travel Cost Sheet'}
           </h1>
-          <p className="text-xs text-slate-500 mt-1 font-medium">
-            Trip #{trip?.id} • {trip?.duration_nights || 0} Nights / {trip?.duration_days || 1} Days • {trip?.basic_info?.primary_destination || 'Tour'} • Status: <span className="font-bold text-amber-700">{trip?.status}</span>
-            {trip?.created_by && (
-              <span className="ml-2 text-slate-400">· Created by <strong className="text-slate-700">{trip.created_by.full_name}</strong> ({trip.created_by.email})</span>
-            )}
-          </p>
         </div>
 
         {/* Status Pill Badge */}
@@ -317,18 +311,9 @@ export default function TripEditor({ tripId, initialStep = 1, onBackToList }) {
 
       {/* Simple Email-ID Based Trip Editing Access Box */}
       <div className="bg-white rounded-3xl border border-[#EEE9DF] p-5 shadow-xs space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex items-center space-x-2">
-            <Users className="w-4 h-4 text-[#10264B]" />
-            <h3 className="font-bold text-sm text-[#10264B]">Editing Access</h3>
-            <span className="text-[11px] text-slate-500">
-              (All other operators have view-only access)
-            </span>
-          </div>
-          <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full bg-[#FEF3C7] text-[#92400E] text-[11px] font-bold self-start sm:self-auto">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Super Admin always retains full access</span>
-          </span>
+        <div className="flex items-center space-x-2">
+          <Users className="w-4 h-4 text-[#10264B]" />
+          <h3 className="font-bold text-sm text-[#10264B]">Editing Access</h3>
         </div>
 
         {/* Assigned Operators List */}

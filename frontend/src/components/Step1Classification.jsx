@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowRight, MapPin, Calendar, Clock, DollarSign, Check } from 'lucide-react';
-import { WORLD_CURRENCIES, getCurrencySymbol } from '../utils/currencies';
+import { getCurrencySymbol } from '../utils/currencies';
+import CurrencySearchSelect from './CurrencySearchSelect';
 
 export default function Step1Classification({ trip, categories, types, onUpdate, onNext }) {
   const computeNightsFromDates = (startDate, endDate, fallbackNights = 0) => {
@@ -351,17 +352,10 @@ export default function Step1Classification({ trip, categories, types, onUpdate,
             <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
               Currency
             </label>
-            <select
+            <CurrencySearchSelect
               value={formData.currency}
-              onChange={(e) => handleChange('currency', e.target.value)}
-              className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 text-sm font-bold bg-white focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
-            >
-              {WORLD_CURRENCIES.map((curr) => (
-                <option key={curr.code} value={curr.code}>
-                  {curr.code} ({curr.symbol}) - {curr.name}
-                </option>
-              ))}
-            </select>
+              onChange={(code) => handleChange('currency', code)}
+            />
             <p className="text-[11px] text-slate-500 mt-1">
               All costs across the sheet will be expressed in this currency.
             </p>

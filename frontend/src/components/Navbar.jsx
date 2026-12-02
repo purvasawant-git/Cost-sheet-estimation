@@ -1,32 +1,48 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { LogOut, PlusCircle, Users, Activity } from 'lucide-react';
 
 export default function Navbar({ activeView, setActiveView, onNewTrip }) {
   const { user, logout, isSuperAdmin, canViewAuditLogs } = useAuth();
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const dropdownRef = useRef(null);
+
+  useEffect(() => {
+    const handleOutsideClick = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setDropdownOpen(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('touchstart', handleOutsideClick);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('touchstart', handleOutsideClick);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
 
   return (
-    <header className="w-full bg-[#FAF8F5] border-b border-[#EEE9DF] px-4 md:px-6 py-3 sticky top-0 z-40">
+    <header className="w-full bg-[#FAF8F5] border-b border-[#EEE9DF] px-4 md:px-6 py-2.5 sticky top-0 z-40">
       <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
         
         {/* Left Branding */}
-        <div className="flex items-center space-x-2.5 shrink-0 cursor-pointer" onClick={() => setActiveView('trips')}>
-          <div className="w-9 h-9 md:w-10 md:h-10 rounded-full bg-[#F59E0B] flex items-center justify-center text-white shadow-sm font-bold text-lg shrink-0">
-            V
-          </div>
-          <div className="flex flex-col">
-            <span className="font-serif text-xl md:text-2xl font-bold tracking-tight text-[#10264B] leading-none whitespace-nowrap">
-              V-explore<span className="text-[#F59E0B]">.</span>
-            </span>
-            <span className="hidden xl:block font-script text-[#D97706] text-sm leading-tight tracking-wide font-medium mt-0.5 whitespace-nowrap">
-              traveling with us, is always a plus!
-            </span>
-          </div>
+        <div className="flex items-center shrink-0 cursor-pointer" onClick={() => setActiveView('trips')}>
+          <img
+            src="/vexplore-logo.png"
+            alt="V-explore."
+            className="h-11 sm:h-12 w-auto object-contain mix-blend-multiply select-none"
+          />
         </div>
 
         {/* Center Navigation Pills */}
-        <nav className="order-3 md:order-2 w-full md:w-auto flex items-center justify-center space-x-1.5 bg-white/80 backdrop-blur-sm p-1.5 rounded-full border border-[#EEE9DF] shadow-sm overflow-x-auto">
+        <nav className="order-3 md:order-2 w-full md:w-auto flex items-center justify-center space-x-1.5 bg-white/80 backdrop-blur-sm p-1.5 rounded-full border border-[#EEE9DF] shadow-sm overflow-x-auto no-scrollbar">
           <button
             onClick={() => setActiveView('trips')}
             className={`px-3.5 lg:px-5 py-1.5 rounded-full text-xs lg:text-sm font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer ${
@@ -78,10 +94,11 @@ export default function Navbar({ activeView, setActiveView, onNewTrip }) {
         </nav>
 
         {/* Right User Profile Dropdown */}
-        <div className="relative order-2 md:order-3 shrink-0">
+        <div ref={dropdownRef} className="relative order-2 md:order-3 shrink-0">
           <button
-            onClick={() => setDropdownOpen(!dropdownOpen)}
-            className="flex items-center space-x-2.5 p-1.5 rounded-full hover:bg-white border border-transparent hover:border-[#EEE9DF] transition-all"
+            type="button"
+            onClick={() => setDropdownOpen((prev) => !prev)}
+            className="flex items-center space-x-2.5 p-1.5 rounded-full hover:bg-white border border-transparent hover:border-[#EEE9DF] transition-all cursor-pointer"
           >
             <div className="w-9 h-9 rounded-full bg-[#10264B] text-white flex items-center justify-center font-semibold text-sm ring-2 ring-[#FACC15]">
               {user?.full_name ? user.full_name.charAt(0).toUpperCase() : 'U'}
@@ -103,6 +120,7 @@ export default function Navbar({ activeView, setActiveView, onNewTrip }) {
               </div>
 
               <button
+                type="button"
                 onClick={() => {
                   setDropdownOpen(false);
                   setActiveView('users');
@@ -114,6 +132,7 @@ export default function Navbar({ activeView, setActiveView, onNewTrip }) {
               </button>
 
               <button
+                type="button"
                 onClick={() => {
                   setDropdownOpen(false);
                   logout();

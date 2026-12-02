@@ -7,8 +7,8 @@ import TripEditor from './pages/TripEditor';
 import UsersManagement from './pages/UsersManagement';
 import AuditLogs from './pages/AuditLogs';
 import { api } from './api/client';
-import { Clock, MapPin, DollarSign, X } from 'lucide-react';
-import { WORLD_CURRENCIES } from './utils/currencies';
+import { Clock, MapPin, X } from 'lucide-react';
+import CurrencySearchSelect from './components/CurrencySearchSelect';
 
 export default function App() {
   const { user, loading } = useAuth();
@@ -205,7 +205,6 @@ export default function App() {
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h3 className="font-serif text-2xl font-bold text-[#10264B]">Create New Cost Sheet</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Configure essential tour classification & duration parameters</p>
               </div>
               <button
                 type="button"
@@ -287,9 +286,6 @@ export default function App() {
                       </span>
                     )}
                   </div>
-                  <span className="text-[11px] text-slate-500 font-normal block mt-0.5">
-                    Accommodation calculated per person across all pax (fixed pax rate)
-                  </span>
                 </div>
                 <div className="flex items-center space-x-1 bg-white p-1 rounded-xl border border-amber-200">
                   <button
@@ -375,17 +371,16 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Duration: Nights & Calculated Days (Calculated by Start Date and End Date Only) */}
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Number of Nights <span className="text-[11px] text-slate-400 font-normal lowercase">(from dates)</span>
+                    Number of Nights
                   </label>
                   <div className="relative">
                     <input
                       type="number"
                       readOnly
-                      placeholder="00.00"
+                      placeholder="0"
                       value={modalForm.duration_nights !== undefined ? modalForm.duration_nights : 0}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold text-slate-700 text-sm bg-slate-50 cursor-not-allowed select-none focus:outline-none"
                     />
@@ -395,12 +390,12 @@ export default function App() {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Number of Days <span className="text-[11px] text-slate-400 font-normal lowercase">(nights + 1)</span>
+                    Number of Days
                   </label>
                   <input
                     type="number"
                     readOnly
-                    placeholder="00.00"
+                    placeholder="0"
                     value={(parseInt(modalForm.duration_nights) || 0) + 1}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold text-slate-700 text-sm bg-slate-50 cursor-not-allowed select-none focus:outline-none"
                   />
@@ -413,17 +408,10 @@ export default function App() {
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                     Currency
                   </label>
-                  <select
+                  <CurrencySearchSelect
                     value={modalForm.currency}
-                    onChange={(e) => handleModalFieldChange('currency', e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold bg-white focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
-                  >
-                    {WORLD_CURRENCIES.map((curr) => (
-                      <option key={curr.code} value={curr.code}>
-                        {curr.code} ({curr.symbol}) - {curr.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(code) => handleModalFieldChange('currency', code)}
+                  />
                 </div>
 
                 <div>
