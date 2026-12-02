@@ -113,14 +113,14 @@ export default function Step1Classification({ trip, categories, types, onUpdate,
   };
 
   return (
-    <form onSubmit={handleSubmit} className="bg-white rounded-3xl border border-[#EEE9DF] p-5 md:p-6 shadow-xs space-y-4">
+    <form onSubmit={handleSubmit} className="bg-white rounded-3xl border border-[#EEE9DF] p-4 sm:p-5 md:p-6 shadow-xs space-y-4">
       
       {/* Header Pill & Top Save Button */}
-      <div className="flex items-center justify-between">
-        <div className="inline-block px-4 py-1.5 rounded-full bg-[#FEF3C7] text-[#92400E] font-semibold text-xs tracking-wide uppercase">
-          Step 1: Trip Classification & Basic Configuration
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="inline-block px-3.5 sm:px-4 py-1.5 rounded-full bg-[#FEF3C7] text-[#92400E] font-semibold text-xs tracking-wide uppercase self-start">
+          Step 1: Trip Classification &amp; Basic Configuration
         </div>
-        <div className="flex items-center space-x-3">
+        <div className="flex items-center space-x-3 self-end sm:self-auto">
           <button
             type="submit"
             disabled={isSubmitting}

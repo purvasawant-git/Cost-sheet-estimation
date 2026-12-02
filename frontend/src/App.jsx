@@ -176,7 +176,7 @@ export default function App() {
         onNewTrip={() => setShowNewTripModal(true)}
       />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-6 py-8">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 lg:px-6 py-5 sm:py-8">
         {activeView === 'trips' && (
           <TripsList
             onSelectTrip={handleSelectTrip}
@@ -200,8 +200,8 @@ export default function App() {
 
       {/* Redesigned Quick New Trip Modal */}
       {showNewTripModal && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50 overflow-y-auto">
-          <div className="bg-white rounded-3xl border border-[#EEE9DF] max-w-xl w-full p-7 shadow-2xl space-y-6 my-8">
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 z-50 overflow-y-auto">
+          <div className="bg-white rounded-3xl border border-[#EEE9DF] max-w-xl w-full p-5 sm:p-7 shadow-2xl space-y-5 sm:space-y-6 my-4 sm:my-8">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h3 className="font-serif text-2xl font-bold text-[#10264B]">Create New Cost Sheet</h3>

@@ -266,7 +266,7 @@ export default function Step11CostSummary({ trip, canEditTrip = true, hasEditPer
     <div className="space-y-6">
       
       {/* Main Quotation Sheet Container - Light Theme Architecture matching reference */}
-      <div className="bg-white rounded-3xl border border-[#EEE9DF] p-6 sm:p-8 shadow-xs space-y-8">
+      <div className="bg-white rounded-3xl border border-[#EEE9DF] p-4 sm:p-6 md:p-8 shadow-xs space-y-6 sm:space-y-8">
         
         {/* Top Header Row */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
@@ -287,7 +287,7 @@ export default function Step11CostSummary({ trip, canEditTrip = true, hasEditPer
             </p>
           </div>
 
-          <div className="flex items-center space-x-3 self-start sm:self-auto shrink-0">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 self-start sm:self-auto shrink-0">
             <button
               type="button"
               onClick={onPrev}
@@ -755,8 +755,8 @@ export default function Step11CostSummary({ trip, canEditTrip = true, hasEditPer
             </div>
 
             {/* Bottom Grand Total Card (Dark Luxury Hero Card matching reference) */}
-            <div className="rounded-2xl bg-[#10264B] p-5 text-white space-y-3.5 shadow-md mt-6">
-              <div className="flex items-center justify-between">
+            <div className="rounded-2xl bg-[#10264B] p-4 sm:p-5 text-white space-y-3.5 shadow-md mt-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="text-xs font-bold uppercase tracking-wider text-[#FACC15] block">
                     Grand total (after tax)
@@ -765,7 +765,7 @@ export default function Step11CostSummary({ trip, canEditTrip = true, hasEditPer
                     Quoted cost + GST {isDomestic ? '' : '+ TCS'}
                   </span>
                 </div>
-                <span className="font-serif text-3xl font-extrabold text-white tracking-tight">
+                <span className="font-serif text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
                   ₹{grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
                 </span>
               </div>

@@ -97,7 +97,7 @@ export default function UsersManagement() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="font-serif text-3xl font-bold text-[#10264B]">
+          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#10264B]">
             Operators Directory
           </h1>
           <p className="text-xs text-slate-500 mt-1">
@@ -139,16 +139,17 @@ export default function UsersManagement() {
       </div>
 
       <div className="bg-white rounded-3xl border border-[#EEE9DF] overflow-hidden shadow-xs">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-[#FAF8F5] border-b border-[#EEE9DF] text-xs font-bold text-slate-700 uppercase tracking-wider">
-            <tr>
-              <th className="px-6 py-4">Name</th>
-              <th className="px-6 py-4">Email ID (Login ID)</th>
-              <th className="px-6 py-4">Account Type</th>
-              <th className="px-6 py-4">Status</th>
-              {isSuperAdmin && <th className="px-6 py-4 text-right">Actions</th>}
-            </tr>
-          </thead>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm min-w-[600px]">
+            <thead className="bg-[#FAF8F5] border-b border-[#EEE9DF] text-xs font-bold text-slate-700 uppercase tracking-wider">
+              <tr>
+                <th className="px-4 sm:px-6 py-3 sm:py-4">Name</th>
+                <th className="px-4 sm:px-6 py-3 sm:py-4">Email ID (Login ID)</th>
+                <th className="px-4 sm:px-6 py-3 sm:py-4">Account Type</th>
+                <th className="px-4 sm:px-6 py-3 sm:py-4">Status</th>
+                {isSuperAdmin && <th className="px-4 sm:px-6 py-3 sm:py-4 text-right">Actions</th>}
+              </tr>
+            </thead>
           <tbody className="divide-y divide-slate-100">
             {loading ? (
               <tr>
@@ -209,6 +210,7 @@ export default function UsersManagement() {
             })}
           </tbody>
         </table>
+        </div>
       </div>
 
       {/* Super Admin SMTP Email Diagnostics */}

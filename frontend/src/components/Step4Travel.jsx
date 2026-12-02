@@ -551,7 +551,7 @@ export default function Step4Travel({ trip, onSave, onNext, onPrev }) {
             Step 4: Travel & Logistics
           </div>
         </div>
-        <div className="flex items-center space-x-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <button
             type="button"
             onClick={onPrev}
@@ -571,8 +571,8 @@ export default function Step4Travel({ trip, onSave, onNext, onPrev }) {
       </div>
 
       {/* Mode Switcher Tabs (Flight, Bus, Train) */}
-      <div className="flex items-center justify-between pt-1">
-        <div className="bg-[#F1F5F9] p-1 rounded-2xl flex space-x-1">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pt-1">
+        <div className="bg-[#F1F5F9] p-1 rounded-2xl flex space-x-1 overflow-x-auto no-scrollbar max-w-full">
           {[
             { id: 'Flight', icon: Plane, label: 'Flights' },
             { id: 'Bus', icon: Bus, label: 'Bus & Coach' },
@@ -586,13 +586,13 @@ export default function Step4Travel({ trip, onSave, onNext, onPrev }) {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveMode(item.id)}
-                className={`flex items-center space-x-2 px-5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                className={`flex items-center space-x-1.5 sm:space-x-2 px-3.5 sm:px-5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                   isSelected
                     ? 'bg-[#FACC15] text-slate-900 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" />
+                <Icon className="w-3.5 h-3.5 shrink-0" />
                 <span>{item.label}</span>
                 <span className={`px-1.5 py-0.2 rounded-md text-[10px] ${isSelected ? 'bg-amber-400 text-amber-950' : 'bg-slate-200 text-slate-600'}`}>
                   {count}
@@ -602,7 +602,7 @@ export default function Step4Travel({ trip, onSave, onNext, onPrev }) {
           })}
         </div>
 
-        <div className="text-right">
+        <div className="text-left md:text-right">
           <span className="text-[11px] text-slate-400 font-medium">
             Trip Base Currency: <strong className="text-slate-700">{currency} ({currencySymbol})</strong>
             {currency !== 'INR' && ` · 1 ${currency} = ₹${exchangeRate}`}
@@ -646,7 +646,7 @@ export default function Step4Travel({ trip, onSave, onNext, onPrev }) {
                   
                   {/* Top Bar: Name, Currency Selector & Delete */}
                   <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
-                    <div className="flex items-center space-x-3">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                       <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center font-bold text-sm">
                         <Bus className="w-4 h-4" />
                       </div>
@@ -659,7 +659,7 @@ export default function Step4Travel({ trip, onSave, onNext, onPrev }) {
                       />
                     </div>
 
-                    <div className="flex items-center space-x-3">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                       {/* Per-card Currency Selector */}
                       {currency !== 'INR' && (
                         <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 text-xs">
@@ -876,7 +876,7 @@ export default function Step4Travel({ trip, onSave, onNext, onPrev }) {
                 
                 {/* Card Top Row: Name, Currency Selector & Delete */}
                 <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-100">
-                  <div className="flex items-center space-x-3">
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                     <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-800 flex items-center justify-center font-bold text-sm">
                       {activeMode === 'Flight' ? <Plane className="w-4 h-4" /> : <TrainIcon className="w-4 h-4" />}
                     </div>
@@ -912,7 +912,7 @@ export default function Step4Travel({ trip, onSave, onNext, onPrev }) {
                     )}
                   </div>
 
-                  <div className="flex items-center space-x-3">
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                     {/* Per-card Currency Selector */}
                     {currency !== 'INR' && (
                       <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 text-xs">
@@ -953,7 +953,7 @@ export default function Step4Travel({ trip, onSave, onNext, onPrev }) {
                 </div>
 
                 {/* Table Column Headers */}
-                <div className="grid grid-cols-12 text-xs font-semibold text-slate-400 px-2 pb-1">
+                <div className="hidden sm:grid sm:grid-cols-12 text-xs font-semibold text-slate-400 px-2 pb-1 gap-3">
                   <div className="col-span-3">Fare Category / Type</div>
                   <div className="col-span-4">Fare per head ({activeCardSymbol})</div>
                   <div className="col-span-3">Passenger Count</div>
@@ -968,31 +968,37 @@ export default function Step4Travel({ trip, onSave, onNext, onPrev }) {
                     const rowTotal = rawFare * countNum;
 
                     return (
-                      <div key={rIdx} className="grid grid-cols-12 items-center gap-3 px-2">
+                      <div key={rIdx} className="grid grid-cols-1 sm:grid-cols-12 items-start sm:items-center gap-3 p-3 sm:p-0 sm:px-2 bg-slate-50/70 sm:bg-transparent rounded-2xl sm:rounded-none border border-slate-100 sm:border-0">
                         
                         {/* Type Label / Input */}
-                        <div className="col-span-3 text-sm font-semibold text-slate-800 flex items-center justify-between pr-2">
-                          <input
-                            type="text"
-                            value={row.type !== undefined ? row.type : ''}
-                            onChange={(e) => updateCardRow(activeMode, cardIdx, rIdx, 'type', e.target.value)}
-                            placeholder={`Type ${rIdx + 1}`}
-                            className="font-semibold text-slate-800 text-sm bg-transparent border-b border-slate-300 hover:border-slate-400 focus:border-amber-500 focus:outline-none pb-0.5 w-full mr-2 transition-colors cursor-text"
-                          />
-                          {card.rows.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => removeTypeRow(activeMode, cardIdx, rIdx)}
-                              className="text-slate-300 hover:text-red-500 text-xs transition-colors p-1 shrink-0"
-                              title="Remove this type"
-                            >
-                              ✕
-                            </button>
-                          )}
+                        <div className="sm:col-span-3 text-sm font-semibold text-slate-800 flex items-center justify-between sm:pr-2">
+                          <div className="w-full">
+                            <span className="sm:hidden block text-[10px] font-bold text-slate-400 uppercase mb-1">Fare Category / Type</span>
+                            <div className="flex items-center">
+                              <input
+                                type="text"
+                                value={row.type !== undefined ? row.type : ''}
+                                onChange={(e) => updateCardRow(activeMode, cardIdx, rIdx, 'type', e.target.value)}
+                                placeholder={`Type ${rIdx + 1}`}
+                                className="font-semibold text-slate-800 text-sm bg-transparent border-b border-slate-300 hover:border-slate-400 focus:border-amber-500 focus:outline-none pb-0.5 w-full mr-2 transition-colors cursor-text"
+                              />
+                              {card.rows.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => removeTypeRow(activeMode, cardIdx, rIdx)}
+                                  className="text-slate-300 hover:text-red-500 text-xs transition-colors p-1 shrink-0"
+                                  title="Remove this type"
+                                >
+                                  ✕
+                                </button>
+                              )}
+                            </div>
+                          </div>
                         </div>
 
                         {/* Fare per head in Card's Currency */}
-                        <div className="col-span-4">
+                        <div className="sm:col-span-4">
+                          <span className="sm:hidden block text-[10px] font-bold text-slate-400 uppercase mb-1">Fare per head ({activeCardSymbol})</span>
                           <div className="relative">
                             <span className="absolute left-3 top-2.5 text-slate-400 font-bold text-xs select-none">
                               {activeCardSymbol}
@@ -1017,7 +1023,8 @@ export default function Step4Travel({ trip, onSave, onNext, onPrev }) {
                         </div>
 
                         {/* Passenger Count */}
-                        <div className="col-span-3">
+                        <div className="sm:col-span-3">
+                          <span className="sm:hidden block text-[10px] font-bold text-slate-400 uppercase mb-1">Passenger Count</span>
                           <div className="relative">
                             <input
                               type="number"
@@ -1038,7 +1045,8 @@ export default function Step4Travel({ trip, onSave, onNext, onPrev }) {
                         </div>
 
                         {/* Row Subtotal */}
-                        <div className="col-span-2 text-right">
+                        <div className="sm:col-span-2 text-left sm:text-right flex sm:block items-center justify-between pt-1 sm:pt-0">
+                          <span className="sm:hidden text-[10px] font-bold text-slate-400 uppercase">Total</span>
                           <div className="font-black text-slate-900 text-base">
                             {activeCardSymbol}{rowTotal.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
                           </div>

@@ -226,7 +226,7 @@ export default function TripEditor({ tripId, initialStep = 1, onBackToList }) {
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to All Cost Sheets</span>
           </button>
-          <h1 className="font-serif text-3xl font-bold text-[#10264B] tracking-tight">
+          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#10264B] tracking-tight break-words">
             {trip?.trip_name || 'Travel Cost Sheet'}
           </h1>
           <p className="text-xs text-slate-500 mt-1 font-medium">
@@ -396,16 +396,16 @@ export default function TripEditor({ tripId, initialStep = 1, onBackToList }) {
       </div>
 
       {/* Main 2-column Layout */}
-      <div className="flex flex-col lg:flex-row gap-8 items-start">
+      <div className="flex flex-col lg:flex-row gap-4 sm:gap-6 lg:gap-8 items-start">
         
-        {/* Left Sidebar Stepper */}
+        {/* Left Sidebar Stepper (Horizontal Pill Bar on Mobile/Tablet) */}
         <SidebarStepper
           currentStep={currentStep}
           onSelectStep={(step) => setCurrentStep(step)}
         />
 
         {/* Right Dynamic Step View */}
-        <div className="flex-1 w-full space-y-4">
+        <div className="flex-1 w-full min-w-0 space-y-4">
           {!canEditTrip && currentStep < 9 && (
             <div className="bg-white rounded-2xl border border-[#EEE9DF] px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
               <span className="text-xs font-bold text-slate-600">

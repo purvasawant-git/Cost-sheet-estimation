@@ -197,7 +197,7 @@ export default function Step8VisaInsurance({ trip, onSave, onNext, onPrev }) {
         </div>
 
         {/* Currency Toggle & Add Requirement Button */}
-        <div className="flex items-center space-x-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           {currency !== 'INR' && (
             <div className="flex items-center bg-slate-100 p-1 rounded-2xl border border-slate-200 text-xs">
               <span className="text-[10px] font-bold text-slate-500 uppercase px-2">Cost In:</span>
@@ -356,7 +356,7 @@ export default function Step8VisaInsurance({ trip, onSave, onNext, onPrev }) {
                   </div>
 
                   {/* 3. Subtotal Display */}
-                  <div className="md:col-span-3 text-right flex flex-col items-end justify-center">
+                  <div className="md:col-span-3 text-left md:text-right flex flex-col items-start md:items-end justify-center">
                     <span className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
                       Total Cost
                     </span>
@@ -375,7 +375,7 @@ export default function Step8VisaInsurance({ trip, onSave, onNext, onPrev }) {
                 </div>
 
                 {/* Formula Breakdown Badge */}
-                <div className="bg-amber-50/50 px-4 py-2 rounded-xl text-xs text-amber-900 font-medium flex items-center justify-between border border-amber-100">
+                <div className="bg-amber-50/50 px-3 sm:px-4 py-2 rounded-xl text-xs text-amber-900 font-medium flex flex-wrap items-center justify-between gap-2 border border-amber-100">
                   <div className="flex items-center space-x-2">
                     <Calculator className="w-3.5 h-3.5 text-amber-700" />
                     <span>

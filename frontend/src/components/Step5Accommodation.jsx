@@ -596,7 +596,7 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
             {isDmc ? 'Step 3: DMC Accommodation (Fixed Rate / Pax)' : 'Step 3: Accommodation & PNC Room Allocation'}
           </div>
         </div>
-        <div className="flex items-center space-x-2.5">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
           {currency !== 'INR' && (
             <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 text-xs">
               <span className="text-[10px] font-bold text-slate-500 uppercase px-2">Cost In:</span>
@@ -901,9 +901,9 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
                     const dmcRows = getDmcCategoryRows(acc);
                     const { rawTotal, baseTotal, totalPax: dmcCardPax } = computeDmcHotelTotals(acc);
                     return (
-                      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs space-y-3">
-                        {/* Column Headers */}
-                        <div className="grid grid-cols-12 text-[11px] font-semibold text-slate-400 px-1 gap-3 uppercase tracking-wider">
+                      <div className="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-4 shadow-2xs space-y-3">
+                        {/* Column Headers (sm+) */}
+                        <div className="hidden sm:grid sm:grid-cols-12 text-[11px] font-semibold text-slate-400 px-1 gap-3 uppercase tracking-wider">
                           <div className="col-span-3">Category / Type</div>
                           <div className="col-span-4">Cost per head ({cardActiveSymbol})</div>
                           <div className="col-span-3">Passenger Count</div>
@@ -917,30 +917,34 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
                             const rowTotal = rawFare * countNum;
 
                             return (
-                              <div key={rIdx} className="grid grid-cols-12 gap-3 items-center">
+                              <div key={rIdx} className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start sm:items-center p-3 sm:p-0 bg-slate-50/70 sm:bg-transparent rounded-2xl sm:rounded-none border border-slate-100 sm:border-0">
                                 {/* Category / Type */}
-                                <div className="col-span-3 flex items-center space-x-1">
-                                  <input
-                                    type="text"
-                                    value={row.type !== undefined ? row.type : ''}
-                                    onChange={(e) => updateDmcCategoryRow(idx, rIdx, 'type', e.target.value)}
-                                    placeholder={`Type ${rIdx + 1}`}
-                                    className="w-full font-semibold text-slate-800 text-sm bg-transparent border-b border-slate-300 hover:border-slate-400 focus:border-amber-500 focus:outline-none pb-1 transition-colors cursor-text"
-                                  />
-                                  {dmcRows.length > 1 && (
-                                    <button
-                                      type="button"
-                                      onClick={() => removeDmcTypeRow(idx, rIdx)}
-                                      className="text-slate-300 hover:text-red-500 text-xs transition-colors p-1 shrink-0 cursor-pointer"
-                                      title="Remove this category"
-                                    >
-                                      ✕
-                                    </button>
-                                  )}
+                                <div className="sm:col-span-3 w-full">
+                                  <span className="sm:hidden block text-[10px] font-bold text-slate-400 uppercase mb-1">Category / Type</span>
+                                  <div className="flex items-center space-x-1">
+                                    <input
+                                      type="text"
+                                      value={row.type !== undefined ? row.type : ''}
+                                      onChange={(e) => updateDmcCategoryRow(idx, rIdx, 'type', e.target.value)}
+                                      placeholder={`Type ${rIdx + 1}`}
+                                      className="w-full font-semibold text-slate-800 text-sm bg-transparent border-b border-slate-300 hover:border-slate-400 focus:border-amber-500 focus:outline-none pb-1 transition-colors cursor-text"
+                                    />
+                                    {dmcRows.length > 1 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => removeDmcTypeRow(idx, rIdx)}
+                                        className="text-slate-300 hover:text-red-500 text-xs transition-colors p-1 shrink-0 cursor-pointer"
+                                        title="Remove this category"
+                                      >
+                                        ✕
+                                      </button>
+                                    )}
+                                  </div>
                                 </div>
 
                                 {/* Cost per head in Card Currency */}
-                                <div className="col-span-4">
+                                <div className="sm:col-span-4 w-full">
+                                  <span className="sm:hidden block text-[10px] font-bold text-slate-400 uppercase mb-1">Cost per head ({cardActiveSymbol})</span>
                                   <div className="relative">
                                     <span className="absolute left-3 top-2.5 text-slate-400 font-bold text-xs select-none">
                                       {cardActiveSymbol}
@@ -965,7 +969,8 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
                                 </div>
 
                                 {/* Unconstrained Passenger Count */}
-                                <div className="col-span-3">
+                                <div className="sm:col-span-3 w-full">
+                                  <span className="sm:hidden block text-[10px] font-bold text-slate-400 uppercase mb-1">Passenger Count</span>
                                   <div className="relative">
                                     <input
                                       type="number"
@@ -982,17 +987,20 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
                                 </div>
 
                                 {/* Row Subtotal */}
-                                <div className="col-span-2 text-right">
-                                  <div className="font-black text-slate-900 text-base">
-                                    {cardActiveSymbol}{rowTotal.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
-                                  </div>
-                                  {currency !== 'INR' && rowTotal > 0 && (
-                                    <div className="text-[10px] text-slate-400 font-normal">
-                                      {isCardInr
-                                        ? `≈ ${currencySymbol} ${(rowTotal / exchangeRate).toFixed(2)}`
-                                        : `≈ ₹ ${(rowTotal * exchangeRate).toFixed(2)}`}
+                                <div className="sm:col-span-2 w-full text-left sm:text-right flex sm:block items-center justify-between pt-1 sm:pt-0">
+                                  <span className="sm:hidden text-[10px] font-bold text-slate-400 uppercase">Total</span>
+                                  <div>
+                                    <div className="font-black text-slate-900 text-base">
+                                      {cardActiveSymbol}{rowTotal.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
                                     </div>
-                                  )}
+                                    {currency !== 'INR' && rowTotal > 0 && (
+                                      <div className="text-[10px] text-slate-400 font-normal">
+                                        {isCardInr
+                                          ? `≈ ${currencySymbol} ${(rowTotal / exchangeRate).toFixed(2)}`
+                                          : `≈ ₹ ${(rowTotal * exchangeRate).toFixed(2)}`}
+                                      </div>
+                                    )}
+                                  </div>
                                 </div>
                               </div>
                             );
@@ -1024,7 +1032,7 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
                   })()
                 ) : (
                 <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-2xs">
-                  <div className="grid grid-cols-12 text-xs font-semibold text-slate-400 px-4 py-2 border-b border-slate-100 bg-slate-50/50">
+                  <div className="hidden md:grid md:grid-cols-12 text-xs font-semibold text-slate-400 px-4 py-2 border-b border-slate-100 bg-slate-50/50">
                     <div className="col-span-3">Room Type</div>
                     <div className="col-span-3 text-center">Number of Rooms</div>
                     <div className="col-span-3 text-center">Cost Per Room / Night ({cardActiveSymbol})</div>
@@ -1034,8 +1042,8 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
                   <div className="divide-y divide-slate-100">
                     
                     {/* 1. Single Room */}
-                    <div className="grid grid-cols-12 py-3 px-4 items-center gap-2">
-                      <div className="col-span-3 font-semibold text-slate-800 text-sm flex items-center space-x-2">
+                    <div className="grid grid-cols-1 md:grid-cols-12 py-3 px-3.5 sm:px-4 items-center gap-3 md:gap-2">
+                      <div className="md:col-span-3 font-semibold text-slate-800 text-sm flex items-center space-x-2">
                         <span className="w-2 h-2 rounded-full bg-blue-500"></span>
                         <span>Single Room</span>
                         {freeSingle > 0 && (
@@ -1044,18 +1052,20 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
                           </span>
                         )}
                       </div>
-                      <div className="col-span-3 flex justify-center">
+                      <div className="md:col-span-3 flex flex-col md:items-center">
+                        <span className="md:hidden text-[10px] font-bold text-slate-400 uppercase mb-1">Number of Rooms</span>
                         <input
                           type="number"
                           min="0"
                           placeholder="00.00"
                           value={acc.single_rooms_count !== undefined && acc.single_rooms_count !== null && acc.single_rooms_count !== 0 && acc.single_rooms_count !== '' ? acc.single_rooms_count : ''}
                           onChange={(e) => updateAcc(idx, 'single_rooms_count', e.target.value)}
-                          className="w-24 text-center px-3 py-2 rounded-2xl border border-slate-200 text-sm font-bold text-slate-800 bg-white placeholder:text-slate-300 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
+                          className="w-full md:w-24 text-center px-3 py-2 rounded-2xl border border-slate-200 text-sm font-bold text-slate-800 bg-white placeholder:text-slate-300 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
                         />
                       </div>
-                      <div className="col-span-3 flex flex-col items-center">
-                        <div className="relative w-36">
+                      <div className="md:col-span-3 flex flex-col md:items-center">
+                        <span className="md:hidden text-[10px] font-bold text-slate-400 uppercase mb-1">Cost Per Room / Night ({cardActiveSymbol})</span>
+                        <div className="relative w-full md:w-36">
                           <span className="absolute left-3 top-2.5 text-slate-400 font-medium text-xs select-none">{cardActiveSymbol}</span>
                           <input
                             type="number"
@@ -1068,7 +1078,7 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
                           />
                         </div>
                         {currency !== 'INR' && (
-                          <div className="text-[10px] text-slate-400 font-medium text-right w-36 mt-0.5">
+                          <div className="text-[10px] text-slate-400 font-medium text-right w-full md:w-36 mt-0.5">
                             {cardCurrency === 'INR' ? (
                               parseFloat(acc._inr_single_room_cost || 0) > 0 ? (
                                 `≈ ${currencySymbol}${(parseFloat(acc.single_room_cost) || 0).toFixed(2)}`
@@ -1081,23 +1091,26 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
                           </div>
                         )}
                       </div>
-                      <div className="col-span-3 text-right">
-                        <div className="font-black text-slate-900 text-base whitespace-nowrap">
-                          {cardActiveSymbol}{(cardCurrency === 'INR' && currency !== 'INR' ? singleSubtotal * exchangeRate : singleSubtotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </div>
-                        {currency !== 'INR' && (
-                          <div className="text-[10px] text-slate-400 font-normal whitespace-nowrap">
-                            {cardCurrency === 'INR'
-                              ? `${currencySymbol}${singleSubtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                              : `₹${(singleSubtotal * exchangeRate).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                      <div className="md:col-span-3 text-left md:text-right flex md:block items-center justify-between pt-1 md:pt-0">
+                        <span className="md:hidden text-[10px] font-bold text-slate-400 uppercase">Subtotal ({hotelNights}N)</span>
+                        <div>
+                          <div className="font-black text-slate-900 text-base whitespace-nowrap">
+                            {cardActiveSymbol}{(cardCurrency === 'INR' && currency !== 'INR' ? singleSubtotal * exchangeRate : singleSubtotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </div>
-                        )}
+                          {currency !== 'INR' && (
+                            <div className="text-[10px] text-slate-400 font-normal whitespace-nowrap">
+                              {cardCurrency === 'INR'
+                                ? `${currencySymbol}${singleSubtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                                : `₹${(singleSubtotal * exchangeRate).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
 
                     {/* 2. Double Room */}
-                    <div className="grid grid-cols-12 py-3 px-4 items-center gap-2">
-                      <div className="col-span-3 font-semibold text-slate-800 text-sm flex items-center space-x-2">
+                    <div className="grid grid-cols-1 md:grid-cols-12 py-3 px-3.5 sm:px-4 items-center gap-3 md:gap-2">
+                      <div className="md:col-span-3 font-semibold text-slate-800 text-sm flex items-center space-x-2">
                         <span className="w-2 h-2 rounded-full bg-amber-500"></span>
                         <span>Double Room</span>
                         {freeDbl > 0 && (
@@ -1106,18 +1119,20 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
                           </span>
                         )}
                       </div>
-                      <div className="col-span-3 flex justify-center">
+                      <div className="md:col-span-3 flex flex-col md:items-center">
+                        <span className="md:hidden text-[10px] font-bold text-slate-400 uppercase mb-1">Number of Rooms</span>
                         <input
                           type="number"
                           min="0"
                           placeholder="00.00"
                           value={acc.double_rooms_count !== undefined && acc.double_rooms_count !== null && acc.double_rooms_count !== 0 && acc.double_rooms_count !== '' ? acc.double_rooms_count : ''}
                           onChange={(e) => updateAcc(idx, 'double_rooms_count', e.target.value)}
-                          className="w-24 text-center px-3 py-2 rounded-2xl border border-slate-200 text-sm font-bold text-slate-800 bg-white placeholder:text-slate-300 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
+                          className="w-full md:w-24 text-center px-3 py-2 rounded-2xl border border-slate-200 text-sm font-bold text-slate-800 bg-white placeholder:text-slate-300 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
                         />
                       </div>
-                      <div className="col-span-3 flex flex-col items-center">
-                        <div className="relative w-36">
+                      <div className="md:col-span-3 flex flex-col md:items-center">
+                        <span className="md:hidden text-[10px] font-bold text-slate-400 uppercase mb-1">Cost Per Room / Night ({cardActiveSymbol})</span>
+                        <div className="relative w-full md:w-36">
                           <span className="absolute left-3 top-2.5 text-slate-400 font-medium text-xs select-none">{cardActiveSymbol}</span>
                           <input
                             type="number"
@@ -1130,7 +1145,7 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
                           />
                         </div>
                         {currency !== 'INR' && (
-                          <div className="text-[10px] text-slate-400 font-medium text-right w-36 mt-0.5">
+                          <div className="text-[10px] text-slate-400 font-medium text-right w-full md:w-36 mt-0.5">
                             {cardCurrency === 'INR' ? (
                               parseFloat(acc._inr_double_room_cost || 0) > 0 ? (
                                 `≈ ${currencySymbol}${(parseFloat(acc.double_room_cost) || 0).toFixed(2)}`
@@ -1143,23 +1158,26 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
                           </div>
                         )}
                       </div>
-                      <div className="col-span-3 text-right">
-                        <div className="font-black text-slate-900 text-base whitespace-nowrap">
-                          {cardActiveSymbol}{(cardCurrency === 'INR' && currency !== 'INR' ? doubleSubtotal * exchangeRate : doubleSubtotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </div>
-                        {currency !== 'INR' && (
-                          <div className="text-[10px] text-slate-400 font-normal whitespace-nowrap">
-                            {cardCurrency === 'INR'
-                              ? `${currencySymbol}${doubleSubtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                              : `₹${(doubleSubtotal * exchangeRate).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                      <div className="md:col-span-3 text-left md:text-right flex md:block items-center justify-between pt-1 md:pt-0">
+                        <span className="md:hidden text-[10px] font-bold text-slate-400 uppercase">Subtotal ({hotelNights}N)</span>
+                        <div>
+                          <div className="font-black text-slate-900 text-base whitespace-nowrap">
+                            {cardActiveSymbol}{(cardCurrency === 'INR' && currency !== 'INR' ? doubleSubtotal * exchangeRate : doubleSubtotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </div>
-                        )}
+                          {currency !== 'INR' && (
+                            <div className="text-[10px] text-slate-400 font-normal whitespace-nowrap">
+                              {cardCurrency === 'INR'
+                                ? `${currencySymbol}${doubleSubtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                                : `₹${(doubleSubtotal * exchangeRate).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
 
                     {/* 3. Triple Room */}
-                    <div className="grid grid-cols-12 py-3 px-4 items-center gap-2">
-                      <div className="col-span-3 font-semibold text-slate-800 text-sm flex items-center space-x-2">
+                    <div className="grid grid-cols-1 md:grid-cols-12 py-3 px-3.5 sm:px-4 items-center gap-3 md:gap-2">
+                      <div className="md:col-span-3 font-semibold text-slate-800 text-sm flex items-center space-x-2">
                         <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
                         <span>Triple Room</span>
                         {freeTriple > 0 && (
@@ -1168,18 +1186,20 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
                           </span>
                         )}
                       </div>
-                      <div className="col-span-3 flex justify-center">
+                      <div className="md:col-span-3 flex flex-col md:items-center">
+                        <span className="md:hidden text-[10px] font-bold text-slate-400 uppercase mb-1">Number of Rooms</span>
                         <input
                           type="number"
                           min="0"
                           placeholder="00.00"
                           value={acc.triple_rooms_count !== undefined && acc.triple_rooms_count !== null && acc.triple_rooms_count !== 0 && acc.triple_rooms_count !== '' ? acc.triple_rooms_count : ''}
                           onChange={(e) => updateAcc(idx, 'triple_rooms_count', e.target.value)}
-                          className="w-24 text-center px-3 py-2 rounded-2xl border border-slate-200 text-sm font-bold text-slate-800 bg-white placeholder:text-slate-300 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
+                          className="w-full md:w-24 text-center px-3 py-2 rounded-2xl border border-slate-200 text-sm font-bold text-slate-800 bg-white placeholder:text-slate-300 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
                         />
                       </div>
-                      <div className="col-span-3 flex flex-col items-center">
-                        <div className="relative w-36">
+                      <div className="md:col-span-3 flex flex-col md:items-center">
+                        <span className="md:hidden text-[10px] font-bold text-slate-400 uppercase mb-1">Cost Per Room / Night ({cardActiveSymbol})</span>
+                        <div className="relative w-full md:w-36">
                           <span className="absolute left-3 top-2.5 text-slate-400 font-medium text-xs select-none">{cardActiveSymbol}</span>
                           <input
                             type="number"
@@ -1192,7 +1212,7 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
                           />
                         </div>
                         {currency !== 'INR' && (
-                          <div className="text-[10px] text-slate-400 font-medium text-right w-36 mt-0.5">
+                          <div className="text-[10px] text-slate-400 font-medium text-right w-full md:w-36 mt-0.5">
                             {cardCurrency === 'INR' ? (
                               parseFloat(acc._inr_triple_room_cost || 0) > 0 ? (
                                 `≈ ${currencySymbol}${(parseFloat(acc.triple_room_cost) || 0).toFixed(2)}`
@@ -1205,26 +1225,29 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
                           </div>
                         )}
                       </div>
-                      <div className="col-span-3 text-right">
-                        <div className="font-black text-slate-900 text-base whitespace-nowrap">
-                          {cardActiveSymbol}{(cardCurrency === 'INR' && currency !== 'INR' ? tripleSubtotal * exchangeRate : tripleSubtotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </div>
-                        {currency !== 'INR' && (
-                          <div className="text-[10px] text-slate-400 font-normal whitespace-nowrap">
-                            {cardCurrency === 'INR'
-                              ? `${currencySymbol}${tripleSubtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                              : `₹${(tripleSubtotal * exchangeRate).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                      <div className="md:col-span-3 text-left md:text-right flex md:block items-center justify-between pt-1 md:pt-0">
+                        <span className="md:hidden text-[10px] font-bold text-slate-400 uppercase">Subtotal ({hotelNights}N)</span>
+                        <div>
+                          <div className="font-black text-slate-900 text-base whitespace-nowrap">
+                            {cardActiveSymbol}{(cardCurrency === 'INR' && currency !== 'INR' ? tripleSubtotal * exchangeRate : tripleSubtotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </div>
-                        )}
+                          {currency !== 'INR' && (
+                            <div className="text-[10px] text-slate-400 font-normal whitespace-nowrap">
+                              {cardCurrency === 'INR'
+                                ? `${currencySymbol}${tripleSubtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                                : `₹${(tripleSubtotal * exchangeRate).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
 
                     {/* Hotel Totals Row */}
-                    <div className="grid grid-cols-12 py-3 px-4 bg-amber-50/70 items-center border-t border-amber-200">
-                      <div className="col-span-3 text-[#92400E] font-bold text-xs uppercase">
+                    <div className="grid grid-cols-1 md:grid-cols-12 py-3 px-3.5 sm:px-4 bg-amber-50/70 items-center gap-2 border-t border-amber-200">
+                      <div className="md:col-span-3 text-[#92400E] font-bold text-xs uppercase">
                         Total for {acc.hotel_name || `Hotel #${idx + 1}`}:
                       </div>
-                      <div className="col-span-3 text-center text-slate-800 font-bold text-sm">
+                      <div className="md:col-span-3 text-left md:text-center text-slate-800 font-bold text-sm">
                         <span>{totalRooms} Rooms Total</span>
                         {focSavings > 0 && (
                           <span className="block text-[11px] text-emerald-800 font-bold mt-0.5">
@@ -1232,10 +1255,10 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
                           </span>
                         )}
                       </div>
-                      <div className="col-span-3 text-center text-amber-800 font-semibold text-sm">
+                      <div className="md:col-span-3 text-left md:text-center text-amber-800 font-semibold text-sm">
                         {hotelNights} Night{hotelNights !== 1 ? 's' : ''}
                       </div>
-                      <div className="col-span-3 text-right">
+                      <div className="md:col-span-3 text-left md:text-right">
                         <div className="text-slate-900 font-black text-base whitespace-nowrap">
                           {cardActiveSymbol}{(cardCurrency === 'INR' && currency !== 'INR' ? hotelTotal * exchangeRate : hotelTotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </div>
