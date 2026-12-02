@@ -311,7 +311,7 @@ def _render_trip_email_sections(
     return f"""
     <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#FFFFFF;width:100%;margin:0;padding:20px 24px;box-sizing:border-box;">
       <h2 style="color:#10264B;margin:0 0 12px 0;font-size:22px;font-weight:700;">{esc(trip_name)}</h2>
-      <p style="margin:0 0 8px 0;font-size:14px;color:#334155;">Hello {esc(recipient_name)},</p>
+      <p style="margin:0 0 8px 0;font-size:14px;color:#334155;">Hello,</p>
       <p style="margin:0 0 16px 0;font-size:14px;line-height:1.5;color:#475569;">{message_html}</p>
 
       {comment_html}
@@ -359,7 +359,7 @@ def send_pending_review_alert(
     subject = f"Approval Required – Trip Cost Estimation – {trip_name}"
     plain_breakdown = _build_plain_text_consolidation(financial_summary)
     plain_text = (
-        f"Hello {recipient_name},\n\n"
+        f"Hello,\n\n"
         f"The cost sheet for {trip_name} has been submitted by {operator_name} ({operator_email}) for approval.\n"
         f"Please go through the financial summary below, then open the trip to review and approve.\n\n"
         f"{plain_breakdown or f'Grand Total: INR {_fmt_inr(grand_total)}'}\n\n"
@@ -402,7 +402,7 @@ def send_changes_requested_alert(
     plain_breakdown = _build_plain_text_consolidation(financial_summary)
     comment_block = f"\nSuper Admin Comments:\n\"{comment}\"\n" if (comment or "").strip() else ""
     plain_text = (
-        f"Hello {recipient_name},\n\n"
+        f"Hello,\n\n"
         f"The cost sheet for {trip_name} has been reviewed by {approver_name} and changes have been requested.\n"
         f"Please go through the comments and financial summary below, then reopen the trip to make the updates.\n"
         f"{comment_block}\n"
@@ -445,7 +445,7 @@ def send_approved_alert(
     subject = f"Approval Update – Approved – {trip_name}"
     plain_breakdown = _build_plain_text_consolidation(financial_summary)
     plain_text = (
-        f"Hello {recipient_name},\n\n"
+        f"Hello,\n\n"
         f"The cost sheet for {trip_name} has been reviewed by {approver_name} and has been APPROVED.\n"
         f"Please go through the financial summary below, then open the trip to export and deliver.\n\n"
         f"{plain_breakdown or f'Grand Total: INR {_fmt_inr(grand_total)}'}\n\n"
