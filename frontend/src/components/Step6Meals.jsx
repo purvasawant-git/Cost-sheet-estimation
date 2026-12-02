@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowRight, ArrowLeft, Plus, Trash2, UtensilsCrossed, Calculator } from 'lucide-react';
+import { ArrowRight, ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { getCurrencySymbol } from '../utils/currencies';
 
 export default function Step6Meals({ trip, onSave, onNext, onPrev }) {
@@ -263,7 +263,6 @@ export default function Step6Meals({ trip, onSave, onNext, onPrev }) {
       <div className="flex flex-wrap items-center justify-between text-xs gap-3 py-1">
         <div className="flex flex-wrap items-center gap-3 text-slate-600">
           <div className="flex items-center space-x-1.5 font-bold text-slate-700">
-            <UtensilsCrossed className="w-4 h-4 text-amber-700 shrink-0" />
             <span>Total Meals Configured:</span>
             <span className="font-bold text-slate-900 px-2 py-0.5 rounded-lg bg-amber-50 border border-amber-200">
               {totalAllocatedMeals} Meals
@@ -455,8 +454,7 @@ export default function Step6Meals({ trip, onSave, onNext, onPrev }) {
 
                 {/* Calculation Detail Formula Note */}
                 <div className="bg-amber-50/50 px-3 sm:px-4 py-2 rounded-xl text-xs text-amber-900 font-medium flex flex-wrap items-center justify-between gap-2 border border-amber-100">
-                  <div className="flex items-center space-x-2">
-                    <Calculator className="w-3.5 h-3.5 text-amber-700" />
+                  <div>
                     <span>
                       {isLumpsum ? (
                         <>
