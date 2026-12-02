@@ -189,9 +189,11 @@ export default function TripsList({ onSelectTrip, onNewTrip }) {
                         )
                       )}
                     </div>
-                    <span className="text-xs text-slate-400 font-medium shrink-0">
-                      {createdYear ? `${createdYear} • ` : ''}{trip.duration_days} Days
-                    </span>
+                    {createdYear && (
+                      <span className="text-xs text-slate-400 font-medium shrink-0">
+                        {createdYear}
+                      </span>
+                    )}
                   </div>
 
                   <h3 className="font-serif font-bold text-lg text-[#10264B] group-hover:text-[#D97706] transition-all line-clamp-1">
