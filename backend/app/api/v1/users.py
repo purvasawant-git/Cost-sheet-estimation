@@ -71,7 +71,8 @@ def create_operator(
         send_user_welcome_alert(
             recipient_email=user.email,
             full_name=user.full_name,
-            user_type=user.user_type
+            user_type=user.user_type,
+            password=user_in.password,
         )
     except Exception:
         pass
