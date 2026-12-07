@@ -1,15 +1,20 @@
 import logging
 import html as html_lib
 import smtplib
+import uuid
+from contextvars import ContextVar
 from datetime import datetime
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from email.utils import formatdate
 from typing import Optional, Dict, Any, List
+from urllib.parse import urlparse
 from app.core.config import settings
 
 logger = logging.getLogger("vexplore.email")
 
 LAST_EMAIL_STATUS: Dict[str, Any] = {}
+_PENDING_EMAIL_HEADERS: ContextVar[Optional[Dict[str, str]]] = ContextVar("_PENDING_EMAIL_HEADERS", default=None)
 
 
 def _portal_url(path_suffix: str = "") -> str:
@@ -75,6 +80,16 @@ def send_notification_email(
         msg["Subject"] = subject
         msg["From"] = full_from
         msg["To"] = recipient_email
+        msg["Date"] = formatdate(localtime=True)
+
+        extra_headers = _PENDING_EMAIL_HEADERS.get()
+        if extra_headers:
+            for hdr_name, hdr_val in extra_headers.items():
+                if hdr_val:
+                    msg[hdr_name] = hdr_val
+        if "Message-ID" not in msg:
+            domain = urlparse(_portal_url()).hostname or "costsheet.autoriders.download"
+            msg["Message-ID"] = f"<{uuid.uuid4().hex}@{domain}>"
 
         msg.attach(MIMEText(message_body, "plain", "utf-8"))
         if html_content:
@@ -342,6 +357,32 @@ def _build_plain_text_consolidation(
     return "\n".join(lines)
 
 
+def _trip_thread_subject(trip_id: int, trip_name: str) -> str:
+    return f"Cost Sheet Approval – {trip_name} (#{trip_id})"
+
+
+def _send_trip_threaded_email(
+    trip_id: int,
+    trip_name: str,
+    recipient_email: str,
+    plain_text: str,
+    html: str,
+) -> Dict[str, Any]:
+    domain = urlparse(_portal_url()).hostname or "costsheet.autoriders.download"
+    root_msg_id = f"<trip-{trip_id}-thread@{domain}>"
+    subject = _trip_thread_subject(trip_id, trip_name)
+    token = _PENDING_EMAIL_HEADERS.set({
+        "Message-ID": f"<trip-{trip_id}-{uuid.uuid4().hex[:12]}@{domain}>",
+        "In-Reply-To": root_msg_id,
+        "References": root_msg_id,
+        "Thread-Topic": subject,
+    })
+    try:
+        return send_notification_email(recipient_email, subject, plain_text, html)
+    finally:
+        _PENDING_EMAIL_HEADERS.reset(token)
+
+
 def send_pending_review_alert(
     recipient_email: str,
     trip_id: int,
@@ -357,10 +398,16 @@ def send_pending_review_alert(
     recipient_name: str = "Super Admin",
 ) -> Dict[str, Any]:
     review_link = _portal_url(f"/?trip_id={trip_id}&view=approval")
-    subject = f"Approval Required – Trip Cost Estimation – {trip_name}"
+    meta = {**(trip_meta or {})}
+    if destination and not meta.get("destination"):
+        meta["destination"] = destination
+    if duration_text and not meta.get("duration_text"):
+        meta["duration_text"] = duration_text
+
     plain_breakdown = _build_plain_text_consolidation(financial_summary)
     plain_text = (
         f"Hello,\n\n"
+        f"[Status: Approval Required]\n"
         f"The cost sheet for {trip_name} has been submitted by {operator_name} ({operator_email}) for approval.\n"
         f"Please go through the financial summary below, then open the trip to review and approve.\n\n"
         f"{plain_breakdown or f'Grand Total: INR {_fmt_inr(grand_total)}'}\n\n"
@@ -381,10 +428,10 @@ def send_pending_review_alert(
         message_html=message_html,
         action_label="Review & Approve Trip",
         action_url=review_link,
-        trip_meta=trip_meta,
+        trip_meta=meta,
         financial_summary=financial_summary,
     )
-    return send_notification_email(recipient_email, subject, plain_text, html)
+    return _send_trip_threaded_email(trip_id, trip_name, recipient_email, plain_text, html)
 
 
 def send_changes_requested_alert(
@@ -400,11 +447,11 @@ def send_changes_requested_alert(
     recipient_name: str = "Team",
 ) -> Dict[str, Any]:
     edit_link = _portal_url(f"/?trip_id={trip_id}")
-    subject = f"Approval Update – Changes Requested – {trip_name}"
     plain_breakdown = _build_plain_text_consolidation(financial_summary)
     comment_block = f"\nSuper Admin Comments:\n\"{comment}\"\n" if (comment or "").strip() else ""
     plain_text = (
         f"Hello,\n\n"
+        f"[Status: Changes Requested]\n"
         f"The cost sheet for {trip_name} has been reviewed by {approver_name} and changes have been requested.\n"
         f"Please go through the comments and financial summary below, then reopen the trip to make the updates.\n"
         f"{comment_block}\n"
@@ -430,7 +477,7 @@ def send_changes_requested_alert(
         financial_summary=financial_summary,
         comment_text=comment,
     )
-    return send_notification_email(recipient_email, subject, plain_text, html)
+    return _send_trip_threaded_email(trip_id, trip_name, recipient_email, plain_text, html)
 
 
 def send_approved_alert(
@@ -445,10 +492,10 @@ def send_approved_alert(
     recipient_name: str = "Team",
 ) -> Dict[str, Any]:
     trip_link = _portal_url(f"/?trip_id={trip_id}")
-    subject = f"Approval Update – Approved – {trip_name}"
     plain_breakdown = _build_plain_text_consolidation(financial_summary)
     plain_text = (
         f"Hello,\n\n"
+        f"[Status: Approved]\n"
         f"The cost sheet for {trip_name} has been reviewed by {approver_name} and has been APPROVED.\n"
         f"Please go through the financial summary below, then open the trip to export and deliver.\n\n"
         f"{plain_breakdown or f'Grand Total: INR {_fmt_inr(grand_total)}'}\n\n"
@@ -472,7 +519,7 @@ def send_approved_alert(
         trip_meta=trip_meta,
         financial_summary=financial_summary,
     )
-    return send_notification_email(recipient_email, subject, plain_text, html)
+    return _send_trip_threaded_email(trip_id, trip_name, recipient_email, plain_text, html)
 
 
 def send_user_welcome_alert(
