@@ -68,6 +68,7 @@ def test_universal_trip_visibility_per_trip_edit_access_and_approval_emails():
 
     created_user_ids = []
     trip_id = None
+    trip2_id = None
 
     try:
         with patch("app.services.email_service.send_notification_email", side_effect=capture_email):
@@ -196,9 +197,49 @@ def test_universal_trip_visibility_per_trip_edit_access_and_approval_emails():
             )
             assert mod_res.status_code == 200
             assert mod_res.json()["status"] == "Draft"
+
+            # 8. Super Admin creates a trip -> Operator B requests approval -> Super Admin approves/requests changes
+            # Pending Approval email must show Operator B's email (requester), not creator;
+            # Post-review emails must go to Operator B, never back to Super Admin.
+            t2_res = client.post(
+                "/api/v1/trips/",
+                headers=admin_headers,
+                json={"trip_name": f"Admin Created {uid}", "category_id": 1, "type_id": 1}
+            )
+            assert t2_res.status_code == 201, t2_res.text
+            trip2_id = t2_res.json()["id"]
+            assert client.post(f"/api/v1/trips/{trip2_id}/access", headers=admin_headers, json={"email": op_b_email}).status_code == 200
+
+            sent_emails.clear()
+            assert client.post(f"/api/v1/trips/{trip2_id}/approvals", headers=hdr_b, json={"action": "Pending Approval"}).status_code == 200
+            assert any(
+                e["to"] == "admin@vexplore.com" and op_b_email in e["text"] and "admin@vexplore.com" not in e["text"]
+                for e in sent_emails
+            )
+
+            sent_emails.clear()
+            assert client.post(
+                f"/api/v1/trips/{trip2_id}/approvals",
+                headers=admin_headers,
+                json={"action": "Changes Requested", "comment": "Recheck hotel rate"}
+            ).status_code == 200
+            assert any(e["to"] == op_b_email for e in sent_emails)
+            assert not any(e["to"] == "admin@vexplore.com" for e in sent_emails)
+
+            # Direct Approve without re-submission must still email Operator B and NOT Super Admin
+            sent_emails.clear()
+            assert client.post(
+                f"/api/v1/trips/{trip2_id}/approvals",
+                headers=admin_headers,
+                json={"action": "Approved"}
+            ).status_code == 200
+            assert any(e["to"] == op_b_email for e in sent_emails)
+            assert not any(e["to"] == "admin@vexplore.com" for e in sent_emails)
     finally:
         if trip_id:
             client.delete(f"/api/v1/trips/{trip_id}", headers=admin_headers)
+        if trip2_id:
+            client.delete(f"/api/v1/trips/{trip2_id}", headers=admin_headers)
         for uid_del in created_user_ids:
             client.delete(f"/api/v1/users/{uid_del}", headers=admin_headers)
 

@@ -25,19 +25,12 @@ export default function App() {
   const [categories, setCategories] = useState([]);
   const [types, setTypes] = useState([]);
 
-  const parseIsoUtc = (dateStr) => {
-    if (!dateStr || typeof dateStr !== 'string') return null;
-    const match = dateStr.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (!match) return null;
-    const utc = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-    return isNaN(utc) ? null : utc;
-  };
-
   const computeNightsFromDates = (startDate, endDate, fallbackNights = 0) => {
-    const startUtc = parseIsoUtc(startDate);
-    const endUtc = parseIsoUtc(endDate);
-    if (startUtc === null || endUtc === null) return fallbackNights;
-    const diffDays = Math.round((endUtc - startUtc) / (1000 * 3600 * 24));
+    if (!startDate || !endDate) return fallbackNights;
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    if (isNaN(start.getTime()) || isNaN(end.getTime())) return fallbackNights;
+    const diffDays = Math.round((end.getTime() - start.getTime()) / (1000 * 3600 * 24));
     return diffDays >= 0 ? diffDays : 0;
   };
 
@@ -118,34 +111,16 @@ export default function App() {
     window.history.replaceState(null, '', '/');
   };
 
-  const modalHasBothDates = parseIsoUtc(modalForm.travel_start_date) !== null && parseIsoUtc(modalForm.travel_end_date) !== null;
-  const modalDateRangeInvalid = modalHasBothDates && parseIsoUtc(modalForm.travel_end_date) < parseIsoUtc(modalForm.travel_start_date);
-
   const handleModalFieldChange = (field, val) => {
     setModalForm(prev => {
       const updated = { ...prev, [field]: val };
       if (field === 'travel_start_date' || field === 'travel_end_date') {
         const start = field === 'travel_start_date' ? val : updated.travel_start_date;
         const end = field === 'travel_end_date' ? val : updated.travel_end_date;
-        updated.duration_nights = computeNightsFromDates(start, end, prev.duration_nights || 0);
+        updated.duration_nights = computeNightsFromDates(start, end, 0);
       }
       return updated;
     });
-  };
-
-  const handleModalManualDuration = (field, rawVal) => {
-    if (modalHasBothDates) return;
-    if (rawVal === '') {
-      setModalForm(prev => ({ ...prev, duration_nights: '' }));
-      return;
-    }
-    const parsed = Math.max(0, parseInt(rawVal, 10) || 0);
-    if (field === 'duration_nights') {
-      setModalForm(prev => ({ ...prev, duration_nights: parsed }));
-    } else {
-      const days = Math.max(1, parsed);
-      setModalForm(prev => ({ ...prev, duration_nights: days - 1 }));
-    }
   };
 
   const handleCreateNewTrip = async (e) => {
@@ -404,16 +379,10 @@ export default function App() {
                   <div className="relative">
                     <input
                       type="number"
-                      min="0"
-                      readOnly={modalHasBothDates}
+                      readOnly
                       placeholder="0"
                       value={modalForm.duration_nights !== undefined ? modalForm.duration_nights : 0}
-                      onChange={(e) => handleModalManualDuration('duration_nights', e.target.value)}
-                      className={`w-full px-3 py-2 rounded-xl border border-slate-200 font-bold text-sm ${
-                        modalHasBothDates
-                          ? 'text-slate-700 bg-slate-50 cursor-not-allowed select-none focus:outline-none'
-                          : 'text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#FACC15]'
-                      }`}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold text-slate-700 text-sm bg-slate-50 cursor-not-allowed select-none focus:outline-none"
                     />
                     <Clock className="w-4 h-4 text-slate-400 absolute right-3 top-2.5" />
                   </div>
@@ -425,22 +394,11 @@ export default function App() {
                   </label>
                   <input
                     type="number"
-                    min="1"
-                    readOnly={modalHasBothDates}
+                    readOnly
                     placeholder="0"
-                    value={modalForm.duration_nights === '' ? '' : (parseInt(modalForm.duration_nights) || 0) + 1}
-                    onChange={(e) => handleModalManualDuration('duration_days', e.target.value)}
-                    className={`w-full px-3 py-2 rounded-xl border border-slate-200 font-bold text-sm ${
-                      modalHasBothDates
-                        ? 'text-slate-700 bg-slate-50 cursor-not-allowed select-none focus:outline-none'
-                        : 'text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#FACC15]'
-                    }`}
+                    value={(parseInt(modalForm.duration_nights) || 0) + 1}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold text-slate-700 text-sm bg-slate-50 cursor-not-allowed select-none focus:outline-none"
                   />
-                  {modalDateRangeInvalid && (
-                    <p className="text-[11px] text-red-600 font-semibold mt-1">
-                      End date cannot be earlier than start date.
-                    </p>
-                  )}
                 </div>
               </div>
 

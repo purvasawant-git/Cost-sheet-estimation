@@ -4,19 +4,12 @@ import { getCurrencySymbol } from '../utils/currencies';
 import CurrencySearchSelect from './CurrencySearchSelect';
 
 export default function Step1Classification({ trip, categories, types, onUpdate, onNext }) {
-  const parseIsoUtc = (dateStr) => {
-    if (!dateStr || typeof dateStr !== 'string') return null;
-    const match = dateStr.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (!match) return null;
-    const utc = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-    return isNaN(utc) ? null : utc;
-  };
-
   const computeNightsFromDates = (startDate, endDate, fallbackNights = 0) => {
-    const startUtc = parseIsoUtc(startDate);
-    const endUtc = parseIsoUtc(endDate);
-    if (startUtc === null || endUtc === null) return fallbackNights;
-    const diffDays = Math.round((endUtc - startUtc) / (1000 * 3600 * 24));
+    if (!startDate || !endDate) return fallbackNights;
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    if (isNaN(start.getTime()) || isNaN(end.getTime())) return fallbackNights;
+    const diffDays = Math.round((end.getTime() - start.getTime()) / (1000 * 3600 * 24));
     return diffDays >= 0 ? diffDays : 0;
   };
 
@@ -86,24 +79,6 @@ export default function Step1Classification({ trip, categories, types, onUpdate,
 
   const handleChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
-  };
-
-  const hasBothDates = parseIsoUtc(formData.travel_start_date) !== null && parseIsoUtc(formData.travel_end_date) !== null;
-  const dateRangeInvalid = hasBothDates && parseIsoUtc(formData.travel_end_date) < parseIsoUtc(formData.travel_start_date);
-
-  const handleManualDurationChange = (field, rawVal) => {
-    if (hasBothDates) return;
-    if (rawVal === '') {
-      setFormData(prev => ({ ...prev, duration_nights: '', duration_days: '' }));
-      return;
-    }
-    const parsed = Math.max(0, parseInt(rawVal, 10) || 0);
-    if (field === 'duration_nights') {
-      setFormData(prev => ({ ...prev, duration_nights: parsed, duration_days: parsed + 1 }));
-    } else {
-      const days = Math.max(1, parsed);
-      setFormData(prev => ({ ...prev, duration_nights: days - 1, duration_days: days }));
-    }
   };
 
   const handleSubmit = async (e) => {
@@ -334,24 +309,18 @@ export default function Step1Classification({ trip, categories, types, onUpdate,
           </div>
         </div>
 
-        {/* Duration: Number of Nights & Days */}
+        {/* Duration: Number of Nights & Days (Calculated by Start Date and End Date Only) */}
         <div>
           <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-            Number of Nights
+            Number of Nights <span className="text-[11px] text-slate-400 font-normal lowercase">(from dates)</span>
           </label>
           <div className="relative">
             <input
               type="number"
-              min="0"
-              readOnly={hasBothDates}
-              placeholder="0"
+              readOnly
+              placeholder="00.00"
               value={formData.duration_nights !== undefined ? formData.duration_nights : 0}
-              onChange={(e) => handleManualDurationChange('duration_nights', e.target.value)}
-              className={`w-full px-4 py-2.5 rounded-2xl border border-slate-200 text-sm font-bold ${
-                hasBothDates
-                  ? 'bg-slate-50 text-slate-700 cursor-not-allowed select-none'
-                  : 'bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#FACC15]'
-              }`}
+              className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 text-sm font-bold bg-slate-50 text-slate-700 cursor-not-allowed select-none"
             />
             <Clock className="w-4 h-4 text-slate-400 absolute right-3.5 top-3" />
           </div>
@@ -359,28 +328,17 @@ export default function Step1Classification({ trip, categories, types, onUpdate,
 
         <div>
           <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-            Number of Days
+            Number of Days <span className="text-[11px] text-slate-400 font-normal lowercase">(nights + 1)</span>
           </label>
           <div className="relative">
             <input
               type="number"
-              min="1"
-              readOnly={hasBothDates}
-              placeholder="0"
-              value={formData.duration_days !== undefined && formData.duration_days !== '' ? formData.duration_days : (formData.duration_nights === '' ? '' : (parseInt(formData.duration_nights) || 0) + 1)}
-              onChange={(e) => handleManualDurationChange('duration_days', e.target.value)}
-              className={`w-full px-4 py-2.5 rounded-2xl border border-slate-200 text-sm font-bold ${
-                hasBothDates
-                  ? 'bg-slate-50 text-slate-700 cursor-not-allowed select-none'
-                  : 'bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#FACC15]'
-              }`}
+              readOnly
+              placeholder="00.00"
+              value={(parseInt(formData.duration_nights) || 0) + 1}
+              className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 text-sm font-bold bg-slate-50 text-slate-700 cursor-not-allowed select-none"
             />
           </div>
-          {dateRangeInvalid && (
-            <p className="text-[11px] text-red-600 font-semibold mt-1">
-              End date cannot be earlier than start date.
-            </p>
-          )}
         </div>
 
         {/* Currency & Exchange Rate (ROI) */}

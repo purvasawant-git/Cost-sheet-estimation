@@ -78,7 +78,7 @@ def record_approval_action(
         db.add(approval)
         trip.status = "Pending Approval"
         audit_action = "Trip Approval Requested"
-        notify_operator = None
+        notify_operators = []
 
     else:
         # Approve or Request Changes -> strictly Super Admin only
@@ -106,6 +106,34 @@ def record_approval_action(
             .first()
         )
 
+        # Resolve the operator(s) to notify:
+        # 1) The requester on the open pending record (if not a Super Admin)
+        # 2) Otherwise the most recent non-Super-Admin approval requester on this trip
+        # 3) Otherwise non-Super-Admin operators with editing access (or trip creator if not Super Admin)
+        notify_operators = []
+        if pending_record and pending_record.submitted_by and not is_super_admin(pending_record.submitted_by):
+            notify_operators = [pending_record.submitted_by]
+        else:
+            last_op_approval = (
+                db.query(TripApproval)
+                .filter(TripApproval.trip_id == trip.id, TripApproval.submitted_by_id.isnot(None))
+                .order_by(TripApproval.id.desc())
+                .all()
+            )
+            for appr in last_op_approval:
+                if appr.submitted_by and not is_super_admin(appr.submitted_by):
+                    notify_operators = [appr.submitted_by]
+                    break
+
+        if not notify_operators:
+            seen_ids = set()
+            for acc in (trip.edit_accesses or []):
+                if acc.user and not is_super_admin(acc.user) and acc.user.id not in seen_ids:
+                    seen_ids.add(acc.user.id)
+                    notify_operators.append(acc.user)
+            if not notify_operators and trip.created_by and not is_super_admin(trip.created_by):
+                notify_operators = [trip.created_by]
+
         if pending_record:
             pending_record.approver_id = user.id
             pending_record.reviewed_by_id = user.id
@@ -114,10 +142,11 @@ def record_approval_action(
             pending_record.comment = clean_comment
             approval = pending_record
         else:
+            fallback_submitter_id = notify_operators[0].id if notify_operators else trip.created_by_id
             approval = TripApproval(
                 trip_id=trip.id,
                 approver_id=user.id,
-                submitted_by_id=trip.created_by_id,
+                submitted_by_id=fallback_submitter_id,
                 submitted_at=now,
                 reviewed_by_id=user.id,
                 reviewed_at=now,
@@ -128,7 +157,6 @@ def record_approval_action(
 
         trip.status = normalized_action
         audit_action = "Trip Approved" if normalized_action == "Approved" else "Trip Changes Requested"
-        notify_operator = approval.submitted_by or trip.created_by
 
     db.commit()
     db.refresh(trip)
@@ -224,31 +252,35 @@ def record_approval_action(
                 recipient_name=recipient_name,
             )
 
-    elif normalized_action == "Changes Requested" and notify_operator and notify_operator.email:
-        send_changes_requested_alert(
-            recipient_email=notify_operator.email,
-            trip_id=trip.id,
-            trip_name=trip.trip_name,
-            approver_name=user.full_name,
-            comment=clean_comment or "",
-            reviewed_at_str=timestamp_str,
-            grand_total=grand_total,
-            trip_meta=trip_meta,
-            financial_summary=financial_summary,
-            recipient_name=notify_operator.full_name or "Team",
-        )
+    elif normalized_action == "Changes Requested":
+        for op in notify_operators:
+            if op and op.email and not is_super_admin(op):
+                send_changes_requested_alert(
+                    recipient_email=op.email,
+                    trip_id=trip.id,
+                    trip_name=trip.trip_name,
+                    approver_name=user.full_name,
+                    comment=clean_comment or "",
+                    reviewed_at_str=timestamp_str,
+                    grand_total=grand_total,
+                    trip_meta=trip_meta,
+                    financial_summary=financial_summary,
+                    recipient_name=op.full_name or "Team",
+                )
 
-    elif normalized_action == "Approved" and notify_operator and notify_operator.email:
-        send_approved_alert(
-            recipient_email=notify_operator.email,
-            trip_id=trip.id,
-            trip_name=trip.trip_name,
-            approver_name=user.full_name,
-            grand_total=grand_total,
-            reviewed_at_str=timestamp_str,
-            trip_meta=trip_meta,
-            financial_summary=financial_summary,
-            recipient_name=notify_operator.full_name or "Team",
-        )
+    elif normalized_action == "Approved":
+        for op in notify_operators:
+            if op and op.email and not is_super_admin(op):
+                send_approved_alert(
+                    recipient_email=op.email,
+                    trip_id=trip.id,
+                    trip_name=trip.trip_name,
+                    approver_name=user.full_name,
+                    grand_total=grand_total,
+                    reviewed_at_str=timestamp_str,
+                    trip_meta=trip_meta,
+                    financial_summary=financial_summary,
+                    recipient_name=op.full_name or "Team",
+                )
 
     return approval
