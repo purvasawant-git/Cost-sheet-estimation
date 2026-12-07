@@ -275,10 +275,6 @@ export default function Step6Meals({ trip, onSave, onNext, onPrev }) {
               {passengerCount} Pax
             </span>
           </div>
-
-          <span className="text-slate-400 text-[11px] hidden sm:inline">
-            ({lumpsumMealsCount} Lumpsum + {perPersonMealsCount} Per Person)
-          </span>
         </div>
       </div>
 

@@ -276,17 +276,11 @@ export default function Step11CostSummary({ trip, canEditTrip = true, hasEditPer
             <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#10264B] tracking-tight">
               Commercial quotation & cost summary
             </h2>
-            <p className="text-xs text-slate-500 mt-1">
-              {isDomestic ? 'Domestic tour · TCS exempt' : 'International tour · TCS applicable'} 
-              <span className="mx-1.5 text-slate-300">•</span>
-              Status: <span className="font-semibold text-slate-700">{trip?.status || 'Draft'} v{trip?.version || 1}</span>
-              {currency !== 'INR' && (
-                <>
-                  <span className="mx-1.5 text-slate-300">•</span>
-                  Active currency: <strong className="text-amber-800">{currency} ({currencySymbol}) @ ₹{exchangeRate}</strong>
-                </>
-              )}
-            </p>
+            {currency !== 'INR' && (
+              <p className="text-xs text-slate-500 mt-1">
+                Currency: <strong className="text-amber-800">{currency} ({currencySymbol}) @ ₹{exchangeRate}</strong>
+              </p>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 sm:gap-3 self-start sm:self-auto shrink-0">
@@ -302,7 +296,7 @@ export default function Step11CostSummary({ trip, canEditTrip = true, hasEditPer
               className="flex items-center space-x-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-xs transition-all cursor-pointer"
             >
               <FileSpreadsheet className="w-3.5 h-3.5 text-[#FACC15]" />
-              <span>Download cost sheet (.xlsx)</span>
+              <span>Export (.xlsx)</span>
             </button>
           </div>
         </div>
@@ -315,7 +309,7 @@ export default function Step11CostSummary({ trip, canEditTrip = true, hasEditPer
             <span className="text-xs text-slate-400 font-medium block mb-1">
               Final package total
             </span>
-            <div className="font-serif text-3xl sm:text-4xl font-extrabold text-[#10264B] tracking-tight whitespace-nowrap">
+            <div className="text-3xl sm:text-4xl font-extrabold text-[#10264B] tracking-tight whitespace-nowrap">
               ₹{grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
             </div>
             {currency !== 'INR' && (
@@ -767,7 +761,7 @@ export default function Step11CostSummary({ trip, canEditTrip = true, hasEditPer
                     Quoted cost + GST {isDomestic ? '' : '+ TCS'}
                   </span>
                 </div>
-                <span className="font-serif text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+                <span className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
                   ₹{grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
                 </span>
               </div>
