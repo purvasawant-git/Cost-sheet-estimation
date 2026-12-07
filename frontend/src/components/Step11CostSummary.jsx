@@ -958,49 +958,59 @@ export default function Step11CostSummary({ trip, canEditTrip = true, hasEditPer
 
         {/* Approval History Table */}
         {trip?.approvals && trip.approvals.length > 0 && (
-          <div className="pt-4 border-t border-slate-100 space-y-2">
+          <div className="pt-4 border-t border-slate-100 space-y-2.5">
             <h5 className="text-xs font-bold text-slate-500 uppercase tracking-wider">Approval History</h5>
-            <div className="space-y-2">
-              {[...trip.approvals]
-                .sort((a, b) => {
-                  const ta = new Date(a.reviewed_at || a.submitted_at || a.created_at || 0).getTime();
-                  const tb = new Date(b.reviewed_at || b.submitted_at || b.created_at || 0).getTime();
-                  if (tb !== ta) return tb - ta;
-                  return (b.id || 0) - (a.id || 0);
-                })
-                .map((appr) => (
-                <div key={appr.id} className="text-xs p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center space-x-2">
-                      <span className="font-mono text-[11px] text-slate-500">Trip #{appr.trip_id}</span>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        appr.action === 'Approved' ? 'bg-emerald-100 text-emerald-800' :
-                        appr.action === 'Changes Requested' ? 'bg-orange-100 text-orange-800' :
-                        'bg-amber-100 text-amber-800'
-                      }`}>
-                        {appr.action}
-                      </span>
-                    </div>
-                    <span className="text-[11px] text-slate-400">
-                      {appr.reviewed_at ? `Reviewed: ${new Date(appr.reviewed_at).toLocaleString()}` : `Submitted: ${new Date(appr.submitted_at || appr.created_at).toLocaleString()}`}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600">
-                    <span>
-                      Submitted by: <strong>{appr.submitted_by?.full_name || trip?.created_by?.full_name || 'Operator'}</strong>
-                      {appr.submitted_at && ` (${new Date(appr.submitted_at).toLocaleString()})`}
-                    </span>
-                    {appr.reviewed_by && (
-                      <span>
-                        Reviewed by: <strong>{appr.reviewed_by.full_name}</strong>
-                      </span>
-                    )}
-                  </div>
-                  {appr.comment && (
-                    <p className="text-slate-700 pt-1 italic">"{appr.comment}"</p>
-                  )}
-                </div>
-              ))}
+            <div className="bg-white rounded-2xl border border-[#EEE9DF] overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm min-w-[640px]">
+                  <thead className="bg-[#FAF8F5] border-b border-[#EEE9DF] text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    <tr>
+                      <th className="px-4 py-3">Timestamp</th>
+                      <th className="px-4 py-3">Submitted By</th>
+                      <th className="px-4 py-3">Reviewed By</th>
+                      <th className="px-4 py-3">Action</th>
+                      <th className="px-4 py-3">Comments</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {[...trip.approvals]
+                      .sort((a, b) => {
+                        const ta = new Date(a.reviewed_at || a.submitted_at || a.created_at || 0).getTime();
+                        const tb = new Date(b.reviewed_at || b.submitted_at || b.created_at || 0).getTime();
+                        if (tb !== ta) return tb - ta;
+                        return (b.id || 0) - (a.id || 0);
+                      })
+                      .map((appr) => {
+                        const ts = appr.reviewed_at || appr.submitted_at || appr.created_at;
+                        return (
+                          <tr key={appr.id} className="hover:bg-slate-50/60 transition-all text-xs">
+                            <td className="px-4 py-3 text-slate-500 font-mono whitespace-nowrap">
+                              {ts ? new Date(ts).toLocaleString() : '-'}
+                            </td>
+                            <td className="px-4 py-3 font-semibold text-slate-800 whitespace-nowrap">
+                              {appr.submitted_by?.email || appr.submitted_by?.full_name || trip?.created_by?.full_name || 'Operator'}
+                            </td>
+                            <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
+                              {appr.reviewed_by ? (appr.reviewed_by.email || appr.reviewed_by.full_name) : '-'}
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              <span className={`font-bold ${
+                                appr.action === 'Approved' ? 'text-emerald-700' :
+                                appr.action === 'Changes Requested' ? 'text-orange-700' :
+                                'text-amber-700'
+                              }`}>
+                                {appr.action}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-slate-600">
+                              {appr.comment ? `"${appr.comment}"` : '-'}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}
