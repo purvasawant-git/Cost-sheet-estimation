@@ -49,6 +49,9 @@ export function AuthProvider({ children }) {
   const logout = () => {
     localStorage.removeItem('vexplore_token');
     localStorage.removeItem('vexplore_user');
+    if (window.location.search) {
+      window.history.replaceState(null, '', '/');
+    }
     setToken(null);
     setUser(null);
   };

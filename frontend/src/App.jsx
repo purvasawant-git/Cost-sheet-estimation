@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from './context/AuthContext';
 import Navbar from './components/Navbar';
 import Login from './pages/Login';
@@ -74,7 +74,30 @@ export default function App() {
     }
   };
 
+  const prevUserRef = useRef(user);
+
   useEffect(() => {
+    const wasLoggedIn = Boolean(prevUserRef.current);
+    const isLoggedIn = Boolean(user);
+    prevUserRef.current = user;
+
+    if (wasLoggedIn && !isLoggedIn) {
+      setActiveView('trips');
+      setActiveTripId(null);
+      setInitialStep(1);
+      setShowNewTripModal(false);
+      if (window.location.search) {
+        window.history.replaceState(null, '', '/');
+      }
+    } else if (!wasLoggedIn && isLoggedIn) {
+      const params = new URLSearchParams(window.location.search);
+      if (!params.get('trip_id')) {
+        setActiveView('trips');
+        setActiveTripId(null);
+        setInitialStep(1);
+      }
+    }
+
     if (user) {
       loadMeta();
     }
