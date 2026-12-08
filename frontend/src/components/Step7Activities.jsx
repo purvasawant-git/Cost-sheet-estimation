@@ -16,6 +16,7 @@ import {
   Tag
 } from 'lucide-react';
 import { getCurrencySymbol } from '../utils/currencies';
+import { useAutosave } from '../hooks/useAutosave';
 
 // Quick suggestions for adding items uniformly
 export const EXPENSE_SUGGESTIONS = [
