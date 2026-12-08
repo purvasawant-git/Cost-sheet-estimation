@@ -31,8 +31,24 @@ export default function Step6Meals({ trip, onSave, onNext, onPrev }) {
     if (currency) setCostCurrencyMode(currency);
   }, [currency]);
 
+  // Authoritative trip duration in days (nights + 1, minimum 1 day)
+  const sDate = trip?.basic_info?.travel_start_date || '';
+  const eDate = trip?.basic_info?.travel_end_date || '';
+  let tripNights = 0;
+  if (sDate && eDate) {
+    const s = new Date(sDate);
+    const e = new Date(eDate);
+    if (!isNaN(s.getTime()) && !isNaN(e.getTime())) {
+      tripNights = Math.max(0, Math.round((e.getTime() - s.getTime()) / (1000 * 3600 * 24)));
+    }
+  } else {
+    tripNights = Math.max(0, parseInt(trip?.duration_nights) || 0);
+  }
+  const tripDays = Math.max(1, parseInt(trip?.duration_days) || (tripNights + 1));
+  const defaultMealsPerPackage = tripDays * 2; // 2 packages × (days * 2) = days * 4 total meals by default
+
   // Default meal package structure
-  const createDefaultPackage = (index = 1, defaultMeals = 4, defaultMode = 'lumpsum') => ({
+  const createDefaultPackage = (index = 1, defaultMeals = defaultMealsPerPackage, defaultMode = 'lumpsum') => ({
     name: index === 1 ? 'Buffet Breakfast & Dinners' : `Meal Package #${index}`,
     meals_count: defaultMeals,
     pricing_mode: defaultMode, // 'lumpsum' | 'per_person'
@@ -40,8 +56,8 @@ export default function Step6Meals({ trip, onSave, onNext, onPrev }) {
   });
 
   const [packages, setPackages] = useState([
-    createDefaultPackage(1, 4, 'lumpsum'),
-    createDefaultPackage(2, 4, 'per_person')
+    createDefaultPackage(1, defaultMealsPerPackage, 'lumpsum'),
+    createDefaultPackage(2, defaultMealsPerPackage, 'per_person')
   ]);
 
   // Sync state if trip?.meals exists
