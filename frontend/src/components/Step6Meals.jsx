@@ -85,7 +85,7 @@ export default function Step6Meals({ trip, onSave, onNext, onPrev }) {
         setPackages(parsed);
       }
     }
-  }, [trip]);
+  }, [trip?.id]);
 
   // Package Management
   const addPackage = () => {

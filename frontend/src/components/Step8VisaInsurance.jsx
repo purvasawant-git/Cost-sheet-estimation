@@ -97,7 +97,7 @@ export default function Step8VisaInsurance({ trip, onSave, onNext, onPrev }) {
     if (combined.length > 0) {
       setRequirements(combined);
     }
-  }, [trip]);
+  }, [trip?.id]);
 
   // Management functions
   const addRequirement = () => {

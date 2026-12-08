@@ -64,7 +64,7 @@ export default function Step1Classification({ trip, categories, types, onUpdate,
         exchange_rate: trip.basic_info?.exchange_rate || prev.exchange_rate,
       }));
     }
-  }, [trip]);
+  }, [trip?.id]);
 
   const handleDateChange = (field, value) => {
     setFormData(prev => {

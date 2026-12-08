@@ -72,7 +72,7 @@ export default function Step3Participants({ trip, onSave, onNext, onPrev }) {
         foc_room_type: p.foc_room_type || prev.foc_room_type || 'Single',
       }));
     }
-  }, [trip]);
+  }, [trip?.id]);
 
   // Capacity mapping helper
   const getCapacity = (roomType) => {

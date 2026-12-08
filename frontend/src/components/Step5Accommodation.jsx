@@ -204,13 +204,32 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
     }
   };
 
-  // Sync state when trip prop changes
+  // Sync state when trip ID changes (avoid clobbering local edits on autosave)
   useEffect(() => {
     if (trip?.accommodations && trip.accommodations.length > 0) {
       setAccommodations(isDmc ? trip.accommodations.map(normalizeDmcHotel) : trip.accommodations);
     }
+  }, [trip?.id]);
+
+  // Re-run PNC room preview when trip or participants change
+  useEffect(() => {
     runRoomAllocationPreview();
-  }, [trip]);
+  }, [trip?.id, trip?.participants]);
+
+  // Keep single-hotel nights synchronized with tripNights when Step 1 dates change
+  useEffect(() => {
+    if (tripNights > 0 && accommodations.length === 1 && Number(accommodations[0].nights) !== tripNights) {
+      setAccommodations(prev => {
+        if (prev.length !== 1) return prev;
+        const h = prev[0];
+        if (Number(h.nights) === tripNights) return prev;
+        const updated = { ...h, nights: tripNights };
+        const { combinedTotal } = computeAccRoomCost(updated, tripNights);
+        updated.total_room_cost = combinedTotal;
+        return [updated];
+      });
+    }
+  }, [tripNights, accommodations.length]);
 
   // Calculate current sum of nights across all hotels
   const totalHotelNights = accommodations.reduce((sum, a) => sum + (parseInt(a.nights) || 0), 0);
@@ -465,7 +484,7 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
         if (!prev || prev.length === 0) {
           return [{
             hotel_name: 'Hotel #1',
-            nights: Math.max(1, trip?.duration_nights || 1),
+            nights: Math.max(1, tripNights || 1),
             check_in: trip?.basic_info?.travel_start_date || '',
             check_out: trip?.basic_info?.travel_end_date || '',
             currency_mode: costCurrencyMode || currency || 'INR',

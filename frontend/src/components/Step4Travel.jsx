@@ -181,7 +181,7 @@ export default function Step4Travel({ trip, onSave, onNext, onPrev }) {
         };
       });
     }
-  }, [trip, totalPax]);
+  }, [trip?.id]);
 
   // Card Management
   const addCard = (mode) => {

@@ -119,7 +119,7 @@ export default function Step7Activities({ trip, onSave, onNext, onPrev }) {
 
       setActivities(parsed);
     }
-  }, [trip]);
+  }, [trip?.id]);
 
   // Management functions
   const addItem = (suggestionLabel = 'Activity') => {
