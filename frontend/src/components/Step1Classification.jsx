@@ -194,7 +194,7 @@ export default function Step1Classification({ trip, categories, types, onUpdate,
         <div className="md:col-span-2 bg-[#FEF9EE] rounded-2xl px-4 py-2.5 border border-[#F2E8D5] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center space-x-2">
             <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-              DMC Trip (Destination Management Company)
+              Planned By
             </span>
             {formData.is_dmc && (
               <span className="px-2.5 py-0.5 rounded-full bg-[#FACC15] text-[#854D0E] font-bold text-[10px] shadow-2xs">
@@ -213,7 +213,7 @@ export default function Step1Classification({ trip, categories, types, onUpdate,
                   : 'text-slate-500 hover:text-slate-800'
               }`}
             >
-              Standard Trip
+              Vexplore
             </button>
             <button
               type="button"
