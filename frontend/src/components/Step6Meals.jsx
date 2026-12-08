@@ -83,7 +83,7 @@ export default function Step6Meals({ trip, onSave, onNext, onPrev }) {
             pricing_mode: details.pricing_mode || (m.vendor_name?.toLowerCase().includes('per person') ? 'per_person' : 'lumpsum'),
             rate: details.rate !== undefined && details.rate !== null ? details.rate : (parseFloat(m.total_cost) || ''),
           });
-          if (details.pax_count) {
+          if (details.pax_count && rosterPax === 0) {
             setPassengerCount(details.pax_count);
           }
         } else {

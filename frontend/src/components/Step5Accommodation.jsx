@@ -211,10 +211,26 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
     }
   }, [trip?.id]);
 
-  // Re-run PNC room preview when trip or participants change
+  // Re-run PNC room preview only when trip ID or participant counts/preferences actually change
+  const pncSyncKey = JSON.stringify({
+    g: trip?.participants?.girls_count,
+    b: trip?.participants?.boys_count,
+    ff: trip?.participants?.female_faculty_count,
+    mf: trip?.participants?.male_faculty_count,
+    fs: trip?.participants?.female_staff_count,
+    ms: trip?.participants?.male_staff_count,
+    gr: trip?.participants?.girls_room_type,
+    br: trip?.participants?.boys_room_type,
+    ffr: trip?.participants?.female_faculty_room_type,
+    mfr: trip?.participants?.male_faculty_room_type,
+    fsr: trip?.participants?.female_staff_room_type,
+    msr: trip?.participants?.male_staff_room_type,
+    agg: trip?.participants?.allocation_details?.aggregated,
+  });
+
   useEffect(() => {
     runRoomAllocationPreview();
-  }, [trip?.id, trip?.participants]);
+  }, [trip?.id, pncSyncKey]);
 
   // Keep single-hotel nights synchronized with tripNights when Step 1 dates change
   useEffect(() => {
@@ -504,13 +520,25 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
           }];
         }
         return prev.map(acc => {
-          if (!isDmc && !acc.single_rooms_count && !acc.double_rooms_count && !acc.triple_rooms_count && finalTotals) {
-            return {
-              ...acc,
-              single_rooms_count: finalTotals.single || 0,
-              double_rooms_count: finalTotals.double || 0,
-              triple_rooms_count: finalTotals.triple || 0,
-            };
+          if (!isDmc && finalTotals) {
+            const nextSingle = finalTotals.single || 0;
+            const nextDouble = finalTotals.double || 0;
+            const nextTriple = finalTotals.triple || 0;
+            if (
+              parseInt(acc.single_rooms_count) !== nextSingle ||
+              parseInt(acc.double_rooms_count) !== nextDouble ||
+              parseInt(acc.triple_rooms_count) !== nextTriple
+            ) {
+              const updated = {
+                ...acc,
+                single_rooms_count: nextSingle,
+                double_rooms_count: nextDouble,
+                triple_rooms_count: nextTriple,
+              };
+              const { combinedTotal } = computeAccRoomCost(updated);
+              updated.total_room_cost = combinedTotal;
+              return updated;
+            }
           }
           return acc;
         });
