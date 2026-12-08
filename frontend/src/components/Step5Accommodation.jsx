@@ -276,11 +276,11 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
 
     if (focCount > 0) {
       if (focRoomType === 'Triple') {
-        freeTriple = Math.min(1, triple);
+        freeTriple = Math.min(focCount / 3, triple);
       } else if (focRoomType === 'Double') {
-        freeDbl = Math.min(1, dbl);
+        freeDbl = Math.min(focCount / 2, dbl);
       } else {
-        freeSingle = Math.min(1, single);
+        freeSingle = Math.min(focCount, single);
       }
     }
 
@@ -701,7 +701,7 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
                 </span>
                 {focCount > 0 && (
                   <span className="px-2 py-0.5 rounded-md bg-emerald-100 border border-emerald-300 font-bold text-emerald-800 text-xs">
-                    ★ 1 Free {focRoomType} Room (FOC Applied)
+                    ★ {focCount} FOC ({focRoomType} Per-Person Share Applied)
                   </span>
                 )}
               </div>
@@ -1104,7 +1104,7 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
                         <span>Double Room</span>
                         {freeDbl > 0 && (
                           <span className="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold">
-                            {freeDbl === 1 ? '1 Free FOC' : (freeDbl === 0.5 ? '1 Bed Free FOC' : `${freeDbl} Free FOC`)}
+                            {focCount} FOC ({Number.isInteger(freeDbl) ? `${freeDbl} Rm` : `${focCount}/2 Rm`} Free)
                           </span>
                         )}
                       </div>
@@ -1171,7 +1171,7 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
                         <span>Triple Room</span>
                         {freeTriple > 0 && (
                           <span className="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold">
-                            1 Free FOC
+                            {focCount} FOC ({Number.isInteger(freeTriple) ? `${freeTriple} Rm` : `${focCount}/3 Rm`} Free)
                           </span>
                         )}
                       </div>
@@ -1240,7 +1240,7 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
                         <span>{totalRooms} Rooms Total</span>
                         {focSavings > 0 && (
                           <span className="block text-[11px] text-emerald-800 font-bold mt-0.5">
-                            FOC Saved: -{cardActiveSymbol}{(focSavings * (cardCurrency === 'INR' && currency !== 'INR' ? exchangeRate : 1)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (1 Free {focRoomType})
+                            FOC Saved: -{cardActiveSymbol}{(focSavings * (cardCurrency === 'INR' && currency !== 'INR' ? exchangeRate : 1)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ({focCount} FOC · {focRoomType} Share)
                           </span>
                         )}
                       </div>

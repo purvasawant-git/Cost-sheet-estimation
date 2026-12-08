@@ -593,7 +593,7 @@ def export_trip_to_excel(trip: Trip) -> io.BytesIO:
             dates_str = f"{acc.check_in} to {acc.check_out}" if (acc.check_in and acc.check_in != "-" and acc.check_out and acc.check_out != "-") else ""
             city_str = f" · {acc.city}" if (acc.city and acc.city != "-") else ""
             date_info = f" ({dates_str})" if dates_str else ""
-            foc_note = f" · 1 Free {foc_room_t} Room (FOC)" if foc_c > 0 else ""
+            foc_note = f" · {foc_c} FOC ({foc_room_t} Share)" if foc_c > 0 else ""
             desc = f"{hotel_name} — {plan} Plan{city_str} · {nights} Nights{date_info}{foc_note}"
             qty = nights
             rate = float(acc.total_room_cost or 0.0) / float(nights) if nights > 0 else float(acc.total_room_cost or 0.0)
