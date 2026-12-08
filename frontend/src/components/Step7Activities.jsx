@@ -65,6 +65,9 @@ export default function Step7Activities({ trip, onSave, onNext, onPrev }) {
   useEffect(() => {
     if (rosterPax > 0) {
       setPassengerCount(rosterPax);
+      setActivities(prev => prev.map(act => (
+        Number(act.pax_count) === rosterPax ? act : { ...act, pax_count: rosterPax }
+      )));
     }
   }, [rosterPax]);
 
@@ -106,7 +109,7 @@ export default function Step7Activities({ trip, onSave, onNext, onPrev }) {
             name: details.name || a.activity_name || fallbackName,
             pricing_mode: details.pricing_mode || (a.location?.toLowerCase().includes('per person') ? 'per_person' : 'lumpsum'),
             rate: details.rate !== undefined && details.rate !== null ? details.rate : (parseFloat(a.total_cost) || ''),
-            pax_count: details.pax_count || passengerCount,
+            pax_count: rosterPax > 0 ? rosterPax : (details.pax_count || passengerCount),
           };
         }
 

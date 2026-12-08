@@ -30,6 +30,9 @@ export default function Step8VisaInsurance({ trip, onSave, onNext, onPrev }) {
   useEffect(() => {
     if (rosterPax > 0) {
       setPassengerCount(rosterPax);
+      setRequirements(prev => prev.map(req => (
+        Number(req.total_applicants) === rosterPax ? req : { ...req, total_applicants: rosterPax }
+      )));
     }
   }, [rosterPax]);
 
@@ -78,7 +81,7 @@ export default function Step8VisaInsurance({ trip, onSave, onNext, onPrev }) {
           name: i.provider || `Insurance #${idx + 1}`,
           req_type: 'insurance',
           per_person_cost: parseFloat(i.per_person_cost) || '',
-          total_applicants: parseInt(i.total_insured) || passengerCount,
+          total_applicants: rosterPax > 0 ? rosterPax : (parseInt(i.total_insured) || passengerCount),
         });
       });
     }
