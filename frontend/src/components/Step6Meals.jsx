@@ -45,20 +45,29 @@ export default function Step6Meals({ trip, onSave, onNext, onPrev }) {
     tripNights = Math.max(0, parseInt(trip?.duration_nights) || 0);
   }
   const tripDays = Math.max(1, parseInt(trip?.duration_days) || (tripNights + 1));
-  const defaultMealsPerPackage = tripDays * 2; // 2 packages × (days * 2) = days * 4 total meals by default
+  const defaultMeals = tripDays * 4;
 
   // Default meal package structure
-  const createDefaultPackage = (index = 1, defaultMeals = defaultMealsPerPackage, defaultMode = 'lumpsum') => ({
-    name: index === 1 ? 'Buffet Breakfast & Dinners' : `Meal Package #${index}`,
-    meals_count: defaultMeals,
+  const createDefaultPackage = (index = 1, mealsCount = defaultMeals, defaultMode = 'per_person') => ({
+    name: `Meal Package #${index}`,
+    meals_count: mealsCount,
     pricing_mode: defaultMode, // 'lumpsum' | 'per_person'
     rate: '', // If lumpsum: total group cost. If per_person: rate per head per meal
   });
 
   const [packages, setPackages] = useState([
-    createDefaultPackage(1, defaultMealsPerPackage, 'lumpsum'),
-    createDefaultPackage(2, defaultMealsPerPackage, 'per_person')
+    createDefaultPackage(1, defaultMeals, 'per_person')
   ]);
+
+  // Keep default meal count synced with tripDays when no custom meals are saved yet
+  useEffect(() => {
+    if ((!trip?.meals || trip.meals.length === 0) && packages.length === 1) {
+      const p = packages[0];
+      if ((p.rate === '' || Number(p.rate) === 0) && Number(p.meals_count) !== defaultMeals) {
+        setPackages([{ ...p, meals_count: defaultMeals }]);
+      }
+    }
+  }, [defaultMeals, trip?.id]);
 
   // Sync state if trip?.meals exists
   useEffect(() => {

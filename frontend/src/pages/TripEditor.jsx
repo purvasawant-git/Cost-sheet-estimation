@@ -105,8 +105,14 @@ export default function TripEditor({ tripId, initialStep = 1, onBackToList }) {
       return;
     }
     setSaveStatus('saving');
+    const { basic_info, ...baseFields } = fields;
+    // Optimistically update trip so direct step jumps immediately see new dates/nights/currency
+    setTrip(prev => prev ? ({
+      ...prev,
+      ...baseFields,
+      basic_info: basic_info ? { ...(prev.basic_info || {}), ...basic_info } : prev.basic_info,
+    }) : prev);
     try {
-      const { basic_info, ...baseFields } = fields;
       const updatedBase = await api.updateTripBase(trip.id, baseFields);
       let finalTrip = updatedBase;
       if (basic_info) {
@@ -126,6 +132,19 @@ export default function TripEditor({ tripId, initialStep = 1, onBackToList }) {
       return;
     }
     setSaveStatus('saving');
+    // Optimistically merge into trip so direct step jumps see fresh participants/accommodations/etc.
+    setTrip(prev => {
+      if (!prev) return prev;
+      switch (stepNumber) {
+        case 2: return { ...prev, participants: { ...(prev.participants || {}), ...data } };
+        case 3: return { ...prev, accommodations: data };
+        case 4: return { ...prev, travel_segments: data };
+        case 5: return { ...prev, meals: data };
+        case 6: return { ...prev, activities: data };
+        case 8: return { ...prev, overheads: data };
+        default: return prev;
+      }
+    });
     try {
       let updated;
       switch (stepNumber) {
