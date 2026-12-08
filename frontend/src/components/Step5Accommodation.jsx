@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import { ArrowRight, ArrowLeft, Plus, Trash2 } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { api } from '../api/client';
 import { getCurrencySymbol } from '../utils/currencies';
+import { useAutosave } from '../hooks/useAutosave';
 
 export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
   const [accommodations, setAccommodations] = useState(trip?.accommodations || []);
@@ -509,85 +510,75 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
     return sum + (parseFloat(a.total_room_cost) || 0);
   }, 0);
 
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const cleanAccommodations = useMemo(() => {
+    return accommodations.map(acc => {
+      const copy = { ...acc };
+      const cardCurr = copy.currency_mode || costCurrencyMode || 'INR';
+      const isCardInr = cardCurr === 'INR' && currency !== 'INR';
+      delete copy._inr_single_room_cost;
+      delete copy._inr_double_room_cost;
+      delete copy._inr_triple_room_cost;
+      delete copy._inr_rate;
+      delete copy.currency_mode;
+      delete copy.pax_count;
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    try {
-      const cleanAccommodations = accommodations.map(acc => {
-        const copy = { ...acc };
-        const cardCurr = copy.currency_mode || costCurrencyMode || 'INR';
-        const isCardInr = cardCurr === 'INR' && currency !== 'INR';
-        delete copy._inr_single_room_cost;
-        delete copy._inr_double_room_cost;
-        delete copy._inr_triple_room_cost;
-        delete copy._inr_rate;
-        delete copy.currency_mode;
-        delete copy.pax_count;
-
-        if (isDmc) {
-          const rows = getDmcCategoryRows(acc).map((r, rIdx) => {
-            const rawFare = parseFloat(r.fare) || 0;
-            const count = Math.max(0, parseInt(r.count) || 0);
-            const fareInBase = isCardInr ? (rawFare / exchangeRate) : rawFare;
-            return {
-              type: (r.type || `Type ${rIdx + 1}`).trim() || `Type ${rIdx + 1}`,
-              fare: fareInBase,
-              count: count,
-              raw_fare: rawFare,
-              currency_mode: cardCurr,
-            };
-          });
-          const dmcTotalBase = rows.reduce((s, r) => s + r.fare * r.count, 0);
-          const dmcTotalPax = rows.reduce((s, r) => s + r.count, 0);
+      if (isDmc) {
+        const rows = getDmcCategoryRows(acc).map((r, rIdx) => {
+          const rawFare = parseFloat(r.fare) || 0;
+          const count = Math.max(0, parseInt(r.count) || 0);
+          const fareInBase = isCardInr ? (rawFare / exchangeRate) : rawFare;
           return {
-            ...copy,
-            hotel_name: (copy.hotel_name || 'Hotel').trim() || 'Hotel',
-            nights: Math.max(0, parseInt(copy.nights) || 0),
-            student_room_type: 'DMC Per Person',
-            single_rooms_count: 0,
-            double_rooms_count: 0,
-            triple_rooms_count: 0,
-            quad_rooms_count: 0,
-            single_room_cost: 0,
-            double_room_cost: 0,
-            triple_room_cost: 0,
-            cost_per_room_night: dmcTotalPax > 0 ? (dmcTotalBase / dmcTotalPax) : (rows[0]?.fare || 0),
-            total_room_cost: dmcTotalBase,
-            meal_included: Boolean(copy.meal_included),
-            category_details: rows,
+            type: (r.type || `Type ${rIdx + 1}`).trim() || `Type ${rIdx + 1}`,
+            fare: fareInBase,
+            count: count,
+            raw_fare: rawFare,
+            currency_mode: cardCurr,
           };
-        }
-
+        });
+        const dmcTotalBase = rows.reduce((s, r) => s + r.fare * r.count, 0);
+        const dmcTotalPax = rows.reduce((s, r) => s + r.count, 0);
         return {
           ...copy,
           hotel_name: (copy.hotel_name || 'Hotel').trim() || 'Hotel',
           nights: Math.max(0, parseInt(copy.nights) || 0),
-          single_rooms_count: Math.max(0, parseInt(copy.single_rooms_count) || 0),
-          double_rooms_count: Math.max(0, parseInt(copy.double_rooms_count) || 0),
-          triple_rooms_count: Math.max(0, parseInt(copy.triple_rooms_count) || 0),
-          quad_rooms_count: Math.max(0, parseInt(copy.quad_rooms_count) || 0),
-          cost_per_room_night: parseFloat(copy.cost_per_room_night) || 0,
-          single_room_cost: parseFloat(copy.single_room_cost) || 0,
-          double_room_cost: parseFloat(copy.double_room_cost) || 0,
-          triple_room_cost: parseFloat(copy.triple_room_cost) || 0,
-          total_room_cost: parseFloat(copy.total_room_cost) || 0,
+          student_room_type: 'DMC Per Person',
+          single_rooms_count: 0,
+          double_rooms_count: 0,
+          triple_rooms_count: 0,
+          quad_rooms_count: 0,
+          single_room_cost: 0,
+          double_room_cost: 0,
+          triple_room_cost: 0,
+          cost_per_room_night: dmcTotalPax > 0 ? (dmcTotalBase / dmcTotalPax) : (rows[0]?.fare || 0),
+          total_room_cost: dmcTotalBase,
           meal_included: Boolean(copy.meal_included),
-          category_details: null,
+          category_details: rows,
         };
-      });
-      if (onSave) await onSave(cleanAccommodations);
-      if (onNext) onNext();
-    } catch (err) {
-      console.error("Save error:", err);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+      }
+
+      return {
+        ...copy,
+        hotel_name: (copy.hotel_name || 'Hotel').trim() || 'Hotel',
+        nights: Math.max(0, parseInt(copy.nights) || 0),
+        single_rooms_count: Math.max(0, parseInt(copy.single_rooms_count) || 0),
+        double_rooms_count: Math.max(0, parseInt(copy.double_rooms_count) || 0),
+        triple_rooms_count: Math.max(0, parseInt(copy.triple_rooms_count) || 0),
+        quad_rooms_count: Math.max(0, parseInt(copy.quad_rooms_count) || 0),
+        cost_per_room_night: parseFloat(copy.cost_per_room_night) || 0,
+        single_room_cost: parseFloat(copy.single_room_cost) || 0,
+        double_room_cost: parseFloat(copy.double_room_cost) || 0,
+        triple_room_cost: parseFloat(copy.triple_room_cost) || 0,
+        total_room_cost: parseFloat(copy.total_room_cost) || 0,
+        meal_included: Boolean(copy.meal_included),
+        category_details: null,
+      };
+    });
+  }, [accommodations, isDmc, costCurrencyMode, currency, exchangeRate]);
+
+  useAutosave(onSave, cleanAccommodations);
 
   return (
-    <form onSubmit={handleSubmit} className="bg-white rounded-3xl border border-[#EEE9DF] p-5 sm:p-6 shadow-xs space-y-3.5">
+    <form onSubmit={(e) => e.preventDefault()} className="bg-white rounded-3xl border border-[#EEE9DF] p-5 sm:p-6 shadow-xs space-y-3.5">
       
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -639,14 +630,6 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
             className="px-5 py-2 rounded-xl bg-[#FEF9EE] hover:bg-[#FDF3DE] text-slate-700 font-bold text-xs border border-[#F2E8D5] transition-all cursor-pointer"
           >
             Back
-          </button>
-          
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="px-5 py-2 rounded-xl bg-[#FACC15] hover:bg-[#EAB308] text-slate-900 font-bold text-xs shadow-2xs transition-all cursor-pointer"
-          >
-            {isSubmitting ? 'Saving...' : 'Save & proceed'}
           </button>
         </div>
       </div>
@@ -1425,7 +1408,7 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
       </div>
 
       {/* Nav Buttons */}
-      <div className="flex justify-between pt-4 border-t border-slate-100">
+      <div className="flex justify-start pt-4 border-t border-slate-100">
         <button
           type="button"
           onClick={onPrev}
@@ -1433,15 +1416,6 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Participants</span>
-        </button>
-
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="flex items-center space-x-2 px-6 py-2.5 rounded-2xl bg-[#FACC15] hover:bg-[#EAB308] text-[#854D0E] font-bold text-sm shadow-sm transition-all cursor-pointer"
-        >
-          <span>{isSubmitting ? 'Saving...' : 'Save & Proceed to Travel'}</span>
-          <ArrowRight className="w-4 h-4" />
         </button>
       </div>
 

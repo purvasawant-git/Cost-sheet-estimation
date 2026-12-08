@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
-  ArrowRight, 
   ArrowLeft, 
   Plus, 
   Trash2, 
@@ -9,6 +8,7 @@ import {
   Calculator 
 } from 'lucide-react';
 import { getCurrencySymbol } from '../utils/currencies';
+import { useAutosave } from '../hooks/useAutosave';
 
 export default function Step8VisaInsurance({ trip, onSave, onNext, onPrev }) {
   const currency = trip?.basic_info?.currency || 'INR';
@@ -25,7 +25,6 @@ export default function Step8VisaInsurance({ trip, onSave, onNext, onPrev }) {
   const rosterPax = totalStudents + totalFaculty + totalStaff || 0;
 
   const [passengerCount, setPassengerCount] = useState(rosterPax > 0 ? rosterPax : 1);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Sync state if rosterPax updates
   useEffect(() => {
@@ -158,35 +157,26 @@ export default function Step8VisaInsurance({ trip, onSave, onNext, onPrev }) {
   // Grand Total in base currency
   const grandTotalBase = requirements.reduce((sum, r) => sum + calculateItemSubtotal(r), 0);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    try {
-      const payload = requirements.map((req, idx) => {
-        const subtotal = calculateItemSubtotal(req);
-        const pax = parseInt(req.total_applicants !== undefined && req.total_applicants !== '' ? req.total_applicants : passengerCount) || 0;
-        const isInsurance = req.req_type === 'insurance' || (req.name && req.name.toLowerCase().includes('insurance'));
+  const autosavePayload = useMemo(() => {
+    return requirements.map((req, idx) => {
+      const subtotal = calculateItemSubtotal(req);
+      const pax = parseInt(req.total_applicants !== undefined && req.total_applicants !== '' ? req.total_applicants : passengerCount) || 0;
+      const isInsurance = req.req_type === 'insurance' || (req.name && req.name.toLowerCase().includes('insurance'));
 
-        return {
-          req_type: isInsurance ? 'insurance' : 'visa',
-          name: req.name.trim() || `Requirement #${idx + 1}`,
-          per_person_cost: parseFloat(req.per_person_cost) || 0,
-          total_applicants: pax,
-          total_cost: subtotal,
-        };
-      });
+      return {
+        req_type: isInsurance ? 'insurance' : 'visa',
+        name: req.name.trim() || `Requirement #${idx + 1}`,
+        per_person_cost: parseFloat(req.per_person_cost) || 0,
+        total_applicants: pax,
+        total_cost: subtotal,
+      };
+    });
+  }, [requirements, passengerCount]);
 
-      if (onSave) await onSave(payload);
-      if (onNext) onNext();
-    } catch (err) {
-      console.error("Save error:", err);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+  useAutosave(onSave, autosavePayload);
 
   return (
-    <form onSubmit={handleSubmit} className="bg-white rounded-3xl border border-[#EEE9DF] p-5 md:p-6 shadow-xs space-y-4">
+    <form onSubmit={(e) => e.preventDefault()} className="bg-white rounded-3xl border border-[#EEE9DF] p-5 md:p-6 shadow-xs space-y-4">
       
       {/* Header Pill & Top Controls: Currency Toggle & Add Requirement */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -232,14 +222,6 @@ export default function Step8VisaInsurance({ trip, onSave, onNext, onPrev }) {
             className="px-5 py-2 rounded-xl bg-[#FEF9EE] hover:bg-[#FDF3DE] text-slate-700 font-bold text-xs border border-[#F2E8D5] transition-all cursor-pointer"
           >
             Back
-          </button>
-          
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="px-5 py-2 rounded-xl bg-[#FACC15] hover:bg-[#EAB308] text-slate-900 font-bold text-xs shadow-2xs transition-all cursor-pointer"
-          >
-            {isSubmitting ? 'Saving...' : 'Save & proceed'}
           </button>
         </div>
       </div>
@@ -493,15 +475,6 @@ export default function Step8VisaInsurance({ trip, onSave, onNext, onPrev }) {
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Activities & Expenses</span>
-        </button>
-
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="flex items-center space-x-2 px-6 py-2.5 rounded-2xl bg-[#FACC15] hover:bg-[#EAB308] text-[#854D0E] font-bold text-sm shadow-sm transition-all cursor-pointer"
-        >
-          <span>{isSubmitting ? 'Saving...' : 'Save & Proceed to Overheads'}</span>
-          <ArrowRight className="w-4 h-4" />
         </button>
       </div>
 

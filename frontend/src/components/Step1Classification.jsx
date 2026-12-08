@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import { ArrowRight, MapPin, Calendar, Clock, DollarSign, Check } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { MapPin, Calendar, Clock, DollarSign, Check } from 'lucide-react';
 import { getCurrencySymbol } from '../utils/currencies';
 import CurrencySearchSelect from './CurrencySearchSelect';
+import { useAutosave } from '../hooks/useAutosave';
 
 export default function Step1Classification({ trip, categories, types, onUpdate, onNext }) {
   const computeNightsFromDates = (startDate, endDate, fallbackNights = 0) => {
@@ -81,54 +82,36 @@ export default function Step1Classification({ trip, categories, types, onUpdate,
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    try {
-      const safeNights = Math.max(0, parseInt(formData.duration_nights) || 0);
-      const safeExchangeRate = parseFloat(formData.exchange_rate) || 1.0;
-      if (onUpdate) {
-        await onUpdate({
-          trip_name: formData.trip_name,
-          category_id: parseInt(formData.category_id) || 2,
-          type_id: parseInt(formData.type_id) || 1,
-          is_dmc: Boolean(formData.is_dmc),
-          duration_nights: safeNights,
-          duration_days: safeNights + 1,
-          basic_info: {
-            origin_city: formData.origin_city,
-            primary_destination: formData.primary_destination,
-            travel_start_date: formData.travel_start_date,
-            travel_end_date: formData.travel_end_date,
-            currency: formData.currency || 'INR',
-            exchange_rate: safeExchangeRate
-          }
-        });
+  const autosavePayload = useMemo(() => {
+    const safeNights = Math.max(0, parseInt(formData.duration_nights) || 0);
+    const safeExchangeRate = parseFloat(formData.exchange_rate) || 1.0;
+    return {
+      trip_name: formData.trip_name,
+      category_id: parseInt(formData.category_id) || 2,
+      type_id: parseInt(formData.type_id) || 1,
+      is_dmc: Boolean(formData.is_dmc),
+      duration_nights: safeNights,
+      duration_days: safeNights + 1,
+      basic_info: {
+        origin_city: formData.origin_city,
+        primary_destination: formData.primary_destination,
+        travel_start_date: formData.travel_start_date,
+        travel_end_date: formData.travel_end_date,
+        currency: formData.currency || 'INR',
+        exchange_rate: safeExchangeRate
       }
-      if (onNext) onNext();
-    } catch (err) {
-      console.error("Classification save error:", err);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+    };
+  }, [formData]);
+
+  useAutosave(onUpdate, autosavePayload);
 
   return (
-    <form onSubmit={handleSubmit} className="bg-white rounded-3xl border border-[#EEE9DF] p-4 sm:p-5 md:p-6 shadow-xs space-y-4">
+    <form onSubmit={(e) => e.preventDefault()} className="bg-white rounded-3xl border border-[#EEE9DF] p-4 sm:p-5 md:p-6 shadow-xs space-y-4">
       
-      {/* Header & Top Save Button */}
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="text-xs font-bold text-amber-800 uppercase tracking-wider">
           STEP 1 : TRIP CLASSIFICATION &amp; BASIC CONFIGURATION
-        </div>
-        <div className="flex items-center space-x-3 self-end sm:self-auto">
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="px-5 py-2 rounded-xl bg-[#FACC15] hover:bg-[#EAB308] text-slate-900 font-bold text-xs shadow-2xs transition-all cursor-pointer"
-          >
-            {isSubmitting ? 'Saving...' : 'Save & proceed'}
-          </button>
         </div>
       </div>
 
@@ -377,17 +360,6 @@ export default function Step1Classification({ trip, categories, types, onUpdate,
           </div>
         </div>
 
-      </div>
-
-      {/* Action / Next Button */}
-      <div className="flex justify-end pt-4 border-t border-slate-100">
-        <button
-          type="submit"
-          className="flex items-center space-x-2 px-6 py-2.5 rounded-2xl bg-[#FACC15] hover:bg-[#EAB308] text-[#854D0E] font-bold text-sm shadow-sm transition-all"
-        >
-          <span>Save & Proceed to Participants</span>
-          <ArrowRight className="w-4 h-4" />
-        </button>
       </div>
 
     </form>

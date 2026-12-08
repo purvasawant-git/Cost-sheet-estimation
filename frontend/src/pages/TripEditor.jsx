@@ -41,6 +41,7 @@ export default function TripEditor({ tripId, initialStep = 1, onBackToList }) {
   const [accessEmail, setAccessEmail] = useState('');
   const [accessError, setAccessError] = useState(null);
   const [accessBusy, setAccessBusy] = useState(false);
+  const [saveStatus, setSaveStatus] = useState('idle'); // 'idle' | 'saving' | 'saved' | 'error'
 
   useEffect(() => {
     setCurrentStep(initialStep || 1);
@@ -103,6 +104,7 @@ export default function TripEditor({ tripId, initialStep = 1, onBackToList }) {
     if (!canEditTrip) {
       return;
     }
+    setSaveStatus('saving');
     try {
       const { basic_info, ...baseFields } = fields;
       const updatedBase = await api.updateTripBase(trip.id, baseFields);
@@ -111,8 +113,10 @@ export default function TripEditor({ tripId, initialStep = 1, onBackToList }) {
         finalTrip = await api.updateBasicInfo(trip.id, basic_info);
       }
       setTrip(finalTrip);
+      setSaveStatus('saved');
     } catch (err) {
-      alert("Error saving: " + err.message);
+      setSaveStatus('error');
+      console.error("Error saving step 1:", err);
       throw err;
     }
   };
@@ -121,6 +125,7 @@ export default function TripEditor({ tripId, initialStep = 1, onBackToList }) {
     if (!canEditTrip) {
       return;
     }
+    setSaveStatus('saving');
     try {
       let updated;
       switch (stepNumber) {
@@ -166,8 +171,10 @@ export default function TripEditor({ tripId, initialStep = 1, onBackToList }) {
           break;
       }
       if (updated) setTrip(updated);
+      setSaveStatus('saved');
     } catch (err) {
-      alert("Error saving step: " + err.message);
+      setSaveStatus('error');
+      console.error("Error saving step:", err);
       if (stepNumber !== 9) {
         throw err;
       }
@@ -231,8 +238,19 @@ export default function TripEditor({ tripId, initialStep = 1, onBackToList }) {
           </h1>
         </div>
 
-        {/* Status Pill Badge */}
-        <div className="self-start sm:self-auto">
+        {/* Status Pill Badge + Autosave indicator */}
+        <div className="self-start sm:self-auto flex items-center gap-2.5">
+          {canEditTrip && saveStatus !== 'idle' && (
+            <span className={`inline-flex items-center px-3 py-1 rounded-full text-[11px] font-bold border ${
+              saveStatus === 'saving'
+                ? 'bg-amber-50 text-amber-700 border-amber-200 animate-pulse'
+                : saveStatus === 'error'
+                ? 'bg-red-50 text-red-700 border-red-200'
+                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            }`}>
+              {saveStatus === 'saving' ? 'Saving...' : saveStatus === 'error' ? 'Save failed' : '✓ Autosaved'}
+            </span>
+          )}
           {trip?.status === 'Approved' && (
             <span className="inline-flex items-center space-x-1.5 px-4 py-1.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold shadow-2xs border border-emerald-300">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />

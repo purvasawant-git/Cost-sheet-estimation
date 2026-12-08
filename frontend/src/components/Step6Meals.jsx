@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import { ArrowRight, ArrowLeft, Plus, Trash2 } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { getCurrencySymbol } from '../utils/currencies';
+import { useAutosave } from '../hooks/useAutosave';
 
 export default function Step6Meals({ trip, onSave, onNext, onPrev }) {
   const currency = trip?.basic_info?.currency || 'INR';
@@ -17,7 +18,6 @@ export default function Step6Meals({ trip, onSave, onNext, onPrev }) {
   const rosterPax = totalStudents + totalFaculty + totalStaff || 0;
 
   const [passengerCount, setPassengerCount] = useState(rosterPax > 0 ? rosterPax : 7);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Sync passenger count if roster updates
   useEffect(() => {
@@ -169,39 +169,29 @@ export default function Step6Meals({ trip, onSave, onNext, onPrev }) {
 
   const grandTotalBase = packages.reduce((sum, p) => sum + calculatePackageSubtotal(p), 0);
 
-  // Submit Handler
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    try {
-      const mealsToSave = packages.map((pkg, idx) => {
-        const subtotal = calculatePackageSubtotal(pkg);
-        return {
-          meal_type: pkg.name || `Meal Package #${idx + 1}`,
-          vendor_name: pkg.pricing_mode === 'lumpsum' ? 'Lumpsum (Group Cost)' : 'Per Person Rate',
-          total_cost: subtotal,
-          notes: JSON.stringify({
-            name: pkg.name,
-            meals_count: parseInt(pkg.meals_count) || 0,
-            pricing_mode: pkg.pricing_mode,
-            rate: parseFloat(pkg.rate) || 0,
-            pax_count: parseInt(passengerCount) || 0,
-            total_cost: subtotal
-          })
-        };
-      });
+  const mealsToSave = useMemo(() => {
+    return packages.map((pkg, idx) => {
+      const subtotal = calculatePackageSubtotal(pkg);
+      return {
+        meal_type: pkg.name || `Meal Package #${idx + 1}`,
+        vendor_name: pkg.pricing_mode === 'lumpsum' ? 'Lumpsum (Group Cost)' : 'Per Person Rate',
+        total_cost: subtotal,
+        notes: JSON.stringify({
+          name: pkg.name,
+          meals_count: parseInt(pkg.meals_count) || 0,
+          pricing_mode: pkg.pricing_mode,
+          rate: parseFloat(pkg.rate) || 0,
+          pax_count: parseInt(passengerCount) || 0,
+          total_cost: subtotal
+        })
+      };
+    });
+  }, [packages, passengerCount]);
 
-      if (onSave) await onSave(mealsToSave);
-      if (onNext) onNext();
-    } catch (err) {
-      console.error("Save error:", err);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+  useAutosave(onSave, mealsToSave);
 
   return (
-    <form onSubmit={handleSubmit} className="bg-white rounded-3xl border border-[#EEE9DF] p-5 md:p-6 shadow-xs space-y-4">
+    <form onSubmit={(e) => e.preventDefault()} className="bg-white rounded-3xl border border-[#EEE9DF] p-5 md:p-6 shadow-xs space-y-4">
       
       {/* Header Pill & Action Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -247,14 +237,6 @@ export default function Step6Meals({ trip, onSave, onNext, onPrev }) {
             className="px-5 py-2 rounded-xl bg-[#FEF9EE] hover:bg-[#FDF3DE] text-slate-700 font-bold text-xs border border-[#F2E8D5] transition-all cursor-pointer"
           >
             Back
-          </button>
-          
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="px-5 py-2 rounded-xl bg-[#FACC15] hover:bg-[#EAB308] text-slate-900 font-bold text-xs shadow-2xs transition-all cursor-pointer"
-          >
-            {isSubmitting ? 'Saving...' : 'Save & proceed'}
           </button>
         </div>
       </div>
@@ -579,7 +561,7 @@ export default function Step6Meals({ trip, onSave, onNext, onPrev }) {
       </div>
 
       {/* Nav Buttons */}
-      <div className="flex justify-between pt-4 border-t border-slate-100">
+      <div className="flex justify-start pt-4 border-t border-slate-100">
         <button
           type="button"
           onClick={onPrev}
@@ -587,15 +569,6 @@ export default function Step6Meals({ trip, onSave, onNext, onPrev }) {
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Travel</span>
-        </button>
-
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="flex items-center space-x-2 px-6 py-2.5 rounded-2xl bg-[#FACC15] hover:bg-[#EAB308] text-[#854D0E] font-bold text-sm shadow-sm transition-all cursor-pointer"
-        >
-          <span>{isSubmitting ? 'Saving...' : 'Save & Proceed to Activities & Other Expenses'}</span>
-          <ArrowRight className="w-4 h-4" />
         </button>
       </div>
 

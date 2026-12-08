@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from 'react';
-import { ArrowRight, ArrowLeft, Plus, Trash2, CheckCircle2, AlertCircle, Plane, Bus, Train as TrainIcon, Users, Calculator } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { ArrowLeft, Plus, Trash2, CheckCircle2, AlertCircle, Plane, Bus, Train as TrainIcon, Users, Calculator } from 'lucide-react';
 import { getCurrencySymbol } from '../utils/currencies';
+import { useAutosave } from '../hooks/useAutosave';
 
 export default function Step4Travel({ trip, onSave, onNext, onPrev }) {
   const [activeMode, setActiveMode] = useState('Flight'); // 'Flight' | 'Bus' | 'Train'
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const currency = trip?.basic_info?.currency || 'INR';
   const exchangeRate = parseFloat(trip?.basic_info?.exchange_rate) || 1.0;
@@ -464,85 +464,77 @@ export default function Step4Travel({ trip, onSave, onNext, onPrev }) {
 
   const totalSummaryPax = allSummaryItems.reduce((sum, item) => sum + (item.count || 0), 0);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    try {
-      const segmentsToSave = [];
-      ['Flight', 'Bus', 'Train'].forEach(mode => {
-        (travelData[mode] || []).forEach((card, idx) => {
-          const isCardInr = card.currencyMode === 'INR' && currency !== 'INR';
+  const segmentsToSave = useMemo(() => {
+    const list = [];
+    ['Flight', 'Bus', 'Train'].forEach(mode => {
+      (travelData[mode] || []).forEach((card, idx) => {
+        const isCardInr = card.currencyMode === 'INR' && currency !== 'INR';
 
-          if (mode === 'Bus') {
-            const bCount = parseInt(card.busCount) || 1;
-            const paxCap = parseInt(card.paxPerBus) || 45;
-            const paxAlloc = parseInt(card.totalPaxAllocated) || totalPax || 0;
-            const rawCostPerBus = parseFloat(card.costPerBus) || 0;
-            const rawTotal = bCount * rawCostPerBus;
-            const costPerBusInBase = isCardInr ? rawCostPerBus / exchangeRate : rawCostPerBus;
-            const totalAmountInBase = isCardInr ? rawTotal / exchangeRate : rawTotal;
-            const costPerPaxInBase = paxAlloc > 0 ? totalAmountInBase / paxAlloc : 0;
+        if (mode === 'Bus') {
+          const bCount = parseInt(card.busCount) || 1;
+          const paxCap = parseInt(card.paxPerBus) || 45;
+          const paxAlloc = parseInt(card.totalPaxAllocated) || totalPax || 0;
+          const rawCostPerBus = parseFloat(card.costPerBus) || 0;
+          const rawTotal = bCount * rawCostPerBus;
+          const costPerBusInBase = isCardInr ? rawCostPerBus / exchangeRate : rawCostPerBus;
+          const totalAmountInBase = isCardInr ? rawTotal / exchangeRate : rawTotal;
+          const costPerPaxInBase = paxAlloc > 0 ? totalAmountInBase / paxAlloc : 0;
 
-            const busRow = {
-              type: `${bCount} Buses (${paxCap} seats/bus)`,
-              fare: costPerBusInBase,
-              count: bCount,
-              pax_per_bus: paxCap,
-              total_pax: paxAlloc,
-              cost_per_pax: costPerPaxInBase,
-              bus_count: bCount,
-              currency_mode: card.currencyMode || 'INR',
-              raw_cost_per_bus: rawCostPerBus,
-              raw_total_cost: rawTotal
+          const busRow = {
+            type: `${bCount} Buses (${paxCap} seats/bus)`,
+            fare: costPerBusInBase,
+            count: bCount,
+            pax_per_bus: paxCap,
+            total_pax: paxAlloc,
+            cost_per_pax: costPerPaxInBase,
+            bus_count: bCount,
+            currency_mode: card.currencyMode || 'INR',
+            raw_cost_per_bus: rawCostPerBus,
+            raw_total_cost: rawTotal
+          };
+
+          list.push({
+            transport_type: 'Bus',
+            vendor_name: card.name || `Bus ${idx + 1}`,
+            total_cost: totalAmountInBase,
+            notes: JSON.stringify([busRow]),
+            fare_details: [busRow]
+          });
+        } else {
+          const cleanRows = (card.rows || []).map(r => {
+            const rawFare = parseFloat(r.fare) || 0;
+            const count = parseInt(r.count) || 0;
+            const fareInBase = isCardInr ? rawFare / exchangeRate : rawFare;
+            return {
+              type: r.type || 'Standard',
+              fare: fareInBase,
+              count: count,
+              raw_fare: rawFare,
+              currency_mode: card.currencyMode || 'INR'
             };
+          });
 
-            segmentsToSave.push({
-              transport_type: 'Bus',
-              vendor_name: card.name || `Bus ${idx + 1}`,
-              total_cost: totalAmountInBase,
-              notes: JSON.stringify([busRow]),
-              fare_details: [busRow]
-            });
-          } else {
-            const cleanRows = (card.rows || []).map(r => {
-              const rawFare = parseFloat(r.fare) || 0;
-              const count = parseInt(r.count) || 0;
-              const fareInBase = isCardInr ? rawFare / exchangeRate : rawFare;
-              return {
-                type: r.type || 'Standard',
-                fare: fareInBase,
-                count: count,
-                raw_fare: rawFare,
-                currency_mode: card.currencyMode || 'INR'
-              };
-            });
+          const cardTotalBase = cleanRows.reduce((sum, r) => sum + r.fare * r.count, 0);
 
-            const cardTotalBase = cleanRows.reduce((sum, r) => sum + r.fare * r.count, 0);
-
-            segmentsToSave.push({
-              transport_type: mode,
-              vendor_name: card.name || `${mode} ${idx + 1}`,
-              total_cost: cardTotalBase,
-              notes: JSON.stringify(cleanRows),
-              fare_details: cleanRows
-            });
-          }
-        });
+          list.push({
+            transport_type: mode,
+            vendor_name: card.name || `${mode} ${idx + 1}`,
+            total_cost: cardTotalBase,
+            notes: JSON.stringify(cleanRows),
+            fare_details: cleanRows
+          });
+        }
       });
+    });
+    return list;
+  }, [travelData, currency, exchangeRate, totalPax]);
 
-      if (onSave) await onSave(segmentsToSave);
-      if (onNext) onNext();
-    } catch (err) {
-      console.error("Save error:", err);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+  useAutosave(onSave, segmentsToSave);
 
   const currentCards = travelData[activeMode] || [];
 
   return (
-    <form onSubmit={handleSubmit} className="bg-white rounded-3xl border border-[#EEE9DF] p-5 md:p-6 shadow-xs space-y-4">
+    <form onSubmit={(e) => e.preventDefault()} className="bg-white rounded-3xl border border-[#EEE9DF] p-5 md:p-6 shadow-xs space-y-4">
       
       {/* Header Pill & Top Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -558,14 +550,6 @@ export default function Step4Travel({ trip, onSave, onNext, onPrev }) {
             className="px-5 py-2 rounded-xl bg-[#FEF9EE] hover:bg-[#FDF3DE] text-slate-700 font-bold text-xs border border-[#F2E8D5] transition-all cursor-pointer"
           >
             Back
-          </button>
-          
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="px-5 py-2 rounded-xl bg-[#FACC15] hover:bg-[#EAB308] text-slate-900 font-bold text-xs shadow-2xs transition-all cursor-pointer"
-          >
-            {isSubmitting ? 'Saving...' : 'Save & proceed'}
           </button>
         </div>
       </div>
@@ -1190,15 +1174,6 @@ export default function Step4Travel({ trip, onSave, onNext, onPrev }) {
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Previous</span>
-          </button>
-          
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="flex items-center space-x-2 px-6 py-2.5 rounded-2xl bg-[#FACC15] hover:bg-[#EAB308] text-slate-900 font-bold text-sm shadow-sm transition-all cursor-pointer"
-          >
-            <span>{isSubmitting ? 'Saving...' : 'Save & Next'}</span>
-            <ArrowRight className="w-4 h-4" />
           </button>
         </div>
       </div>

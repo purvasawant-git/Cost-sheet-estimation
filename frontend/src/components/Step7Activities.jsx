@@ -1,6 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { 
-  ArrowRight, 
   ArrowLeft, 
   Plus, 
   Trash2, 
@@ -186,39 +185,30 @@ export default function Step7Activities({ trip, onSave, onNext, onPrev }) {
   const lumpsumCount = activities.filter(a => a.pricing_mode === 'lumpsum').length;
   const perPersonCount = activities.filter(a => a.pricing_mode === 'per_person').length;
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    try {
-      const payload = activities.map((act, idx) => {
-        const subtotal = calculateItemSubtotal(act);
-        const pax = parseInt(act.pax_count !== undefined && act.pax_count !== '' ? act.pax_count : passengerCount) || 0;
+  const autosavePayload = useMemo(() => {
+    return activities.map((act, idx) => {
+      const subtotal = calculateItemSubtotal(act);
+      const pax = parseInt(act.pax_count !== undefined && act.pax_count !== '' ? act.pax_count : passengerCount) || 0;
 
-        return {
-          activity_name: act.name.trim() || `Activity #${idx + 1}`,
-          location: act.pricing_mode === 'lumpsum' ? 'Lump Sum (Group)' : `Per Person (${pax} Pax)`,
-          total_cost: subtotal,
-          notes: JSON.stringify({
-            name: act.name,
-            pricing_mode: act.pricing_mode,
-            rate: parseFloat(act.rate) || 0,
-            pax_count: pax,
-            total_cost: subtotal
-          })
-        };
-      });
+      return {
+        activity_name: act.name.trim() || `Activity #${idx + 1}`,
+        location: act.pricing_mode === 'lumpsum' ? 'Lump Sum (Group)' : `Per Person (${pax} Pax)`,
+        total_cost: subtotal,
+        notes: JSON.stringify({
+          name: act.name,
+          pricing_mode: act.pricing_mode,
+          rate: parseFloat(act.rate) || 0,
+          pax_count: pax,
+          total_cost: subtotal
+        })
+      };
+    });
+  }, [activities, passengerCount]);
 
-      if (onSave) await onSave(payload);
-      if (onNext) onNext();
-    } catch (err) {
-      console.error("Save error:", err);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+  useAutosave(onSave, autosavePayload);
 
   return (
-    <form onSubmit={handleSubmit} className="bg-white rounded-3xl border border-[#EEE9DF] p-5 md:p-6 shadow-xs space-y-4">
+    <form onSubmit={(e) => e.preventDefault()} className="bg-white rounded-3xl border border-[#EEE9DF] p-5 md:p-6 shadow-xs space-y-4">
       
       {/* Header Pill & Top Controls: Currency Toggle & Add Dropdown */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -264,14 +254,6 @@ export default function Step7Activities({ trip, onSave, onNext, onPrev }) {
             className="px-5 py-2 rounded-xl bg-[#FEF9EE] hover:bg-[#FDF3DE] text-slate-700 font-bold text-xs border border-[#F2E8D5] transition-all cursor-pointer"
           >
             Back
-          </button>
-          
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="px-5 py-2 rounded-xl bg-[#FACC15] hover:bg-[#EAB308] text-slate-900 font-bold text-xs shadow-2xs transition-all cursor-pointer"
-          >
-            {isSubmitting ? 'Saving...' : 'Save & proceed'}
           </button>
 
           {/* Dropdown of Add: Activity / Sightseeing / Guide / Supplies / Incidental / Misc / Docket / Tips / Other */}
@@ -582,15 +564,6 @@ export default function Step7Activities({ trip, onSave, onNext, onPrev }) {
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Meals</span>
-        </button>
-
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="flex items-center space-x-2 px-6 py-2.5 rounded-2xl bg-[#FACC15] hover:bg-[#EAB308] text-[#854D0E] font-bold text-sm shadow-sm transition-all cursor-pointer"
-        >
-          <span>{isSubmitting ? 'Saving...' : 'Save & Proceed to Insurance / Visa'}</span>
-          <ArrowRight className="w-4 h-4" />
         </button>
       </div>
 

@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { ArrowRight, ArrowLeft, Plus, Trash2, Wallet } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { ArrowLeft, Plus, Trash2, Wallet } from 'lucide-react';
+import { useAutosave } from '../hooks/useAutosave';
 
 export default function Step10Overheads({ trip, onSave, onNext, onPrev }) {
   const [overheads, setOverheads] = useState(trip?.overheads || []);
@@ -27,28 +28,18 @@ export default function Step10Overheads({ trip, onSave, onNext, onPrev }) {
 
   const totalCost = overheads.reduce((sum, o) => sum + (parseFloat(o.total_cost) || 0), 0);
 
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const cleanOverheads = useMemo(() => {
+    return overheads.map((o) => ({
+      category: (o.category || 'Misc').trim() || 'Misc',
+      description: o.description || '',
+      total_cost: parseFloat(o.total_cost) || 0,
+    }));
+  }, [overheads]);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    try {
-      const cleanOverheads = overheads.map((o, idx) => ({
-        category: (o.category || 'Misc').trim() || 'Misc',
-        description: o.description || '',
-        total_cost: parseFloat(o.total_cost) || 0,
-      }));
-      if (onSave) await onSave(cleanOverheads);
-      if (onNext) onNext();
-    } catch (err) {
-      console.error("Save error:", err);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+  useAutosave(onSave, cleanOverheads);
 
   return (
-    <form onSubmit={handleSubmit} className="bg-white rounded-3xl border border-[#EEE9DF] p-4 sm:p-5 md:p-6 shadow-xs space-y-4">
+    <form onSubmit={(e) => e.preventDefault()} className="bg-white rounded-3xl border border-[#EEE9DF] p-4 sm:p-5 md:p-6 shadow-xs space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="text-xs font-bold text-amber-800 uppercase tracking-wider">
           STEP 8 : OPERATIONAL OVERHEADS &amp; LOGISTICS
@@ -60,14 +51,6 @@ export default function Step10Overheads({ trip, onSave, onNext, onPrev }) {
             className="px-5 py-2 rounded-xl bg-[#FEF9EE] hover:bg-[#FDF3DE] text-slate-700 font-bold text-xs border border-[#F2E8D5] transition-all cursor-pointer"
           >
             Back
-          </button>
-          
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="px-5 py-2 rounded-xl bg-[#FACC15] hover:bg-[#EAB308] text-slate-900 font-bold text-xs shadow-2xs transition-all cursor-pointer"
-          >
-            {isSubmitting ? 'Saving...' : 'Save & proceed'}
           </button>
         </div>
       </div>
@@ -240,14 +223,6 @@ export default function Step10Overheads({ trip, onSave, onNext, onPrev }) {
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Previous</span>
-          </button>
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="flex items-center space-x-2 px-6 py-2.5 rounded-2xl bg-[#FACC15] hover:bg-[#EAB308] text-[#854D0E] font-bold text-sm shadow-sm transition-all cursor-pointer"
-          >
-            <span>{isSubmitting ? 'Saving...' : 'Save & Next'}</span>
-            <ArrowRight className="w-4 h-4" />
           </button>
         </div>
       </div>

@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { ChevronDown, ArrowRight, ArrowLeft } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { ChevronDown, ArrowLeft } from 'lucide-react';
+import { useAutosave } from '../hooks/useAutosave';
 
 export default function Step3Participants({ trip, onSave, onNext, onPrev }) {
   // Check if trip is a Commercial or FIT Trip
@@ -363,62 +364,49 @@ export default function Step3Participants({ trip, onSave, onNext, onPrev }) {
     }));
   };
 
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const autosavePayload = useMemo(() => ({
+    girls_count: parseInt(formData.girls_count) || 0,
+    boys_count: parseInt(formData.boys_count) || 0,
+    student_room_type: formData.girls_room_type,
+    girls_room_type: formData.girls_room_type,
+    boys_room_type: formData.boys_room_type,
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    try {
-      if (onSave) {
-        await onSave({
-          girls_count: parseInt(formData.girls_count) || 0,
-          boys_count: parseInt(formData.boys_count) || 0,
-          student_room_type: formData.girls_room_type,
-          girls_room_type: formData.girls_room_type,
-          boys_room_type: formData.boys_room_type,
+    female_faculty_count: parseInt(formData.female_faculty_count) || 0,
+    male_faculty_count: parseInt(formData.male_faculty_count) || 0,
+    faculty_room_type: formData.female_faculty_room_type,
+    female_faculty_room_type: formData.female_faculty_room_type,
+    male_faculty_room_type: formData.male_faculty_room_type,
 
-          female_faculty_count: parseInt(formData.female_faculty_count) || 0,
-          male_faculty_count: parseInt(formData.male_faculty_count) || 0,
-          faculty_room_type: formData.female_faculty_room_type,
-          female_faculty_room_type: formData.female_faculty_room_type,
-          male_faculty_room_type: formData.male_faculty_room_type,
+    female_staff_count: parseInt(formData.female_staff_count) || 0,
+    male_staff_count: parseInt(formData.male_staff_count) || 0,
+    staff_room_type: formData.female_staff_room_type,
+    female_staff_room_type: formData.female_staff_room_type,
+    male_staff_room_type: formData.male_staff_room_type,
 
-          female_staff_count: parseInt(formData.female_staff_count) || 0,
-          male_staff_count: parseInt(formData.male_staff_count) || 0,
-          staff_room_type: formData.female_staff_room_type,
-          female_staff_room_type: formData.female_staff_room_type,
-          male_staff_room_type: formData.male_staff_room_type,
+    tour_managers_count: parseInt(formData.female_staff_count) || 0,
+    local_guides_count: parseInt(formData.male_staff_count) || 0,
+    foc_count: parseInt(formData.foc_count) || 0,
+    foc_room_type: formData.foc_room_type || 'Single',
 
-          tour_managers_count: parseInt(formData.female_staff_count) || 0,
-          local_guides_count: parseInt(formData.male_staff_count) || 0,
-          foc_count: parseInt(formData.foc_count) || 0,
-          foc_room_type: formData.foc_room_type || 'Single',
-
-          allocation_details: {
-            foc_count: parseInt(formData.foc_count) || 0,
-            foc_room_type: formData.foc_room_type || 'Single',
-            girls_remainder_mode: formData.girls_remainder_mode,
-            boys_remainder_mode: formData.boys_remainder_mode,
-            female_faculty_remainder_mode: formData.female_faculty_remainder_mode,
-            male_faculty_remainder_mode: formData.male_faculty_remainder_mode,
-            female_staff_remainder_mode: formData.female_staff_remainder_mode,
-            male_staff_remainder_mode: formData.male_staff_remainder_mode,
-            aggregated: {
-              single: aggSingle,
-              double: aggDouble,
-              triple: aggTriple,
-              total_rooms: aggTotalRooms
-            }
-          }
-        });
+    allocation_details: {
+      foc_count: parseInt(formData.foc_count) || 0,
+      foc_room_type: formData.foc_room_type || 'Single',
+      girls_remainder_mode: formData.girls_remainder_mode,
+      boys_remainder_mode: formData.boys_remainder_mode,
+      female_faculty_remainder_mode: formData.female_faculty_remainder_mode,
+      male_faculty_remainder_mode: formData.male_faculty_remainder_mode,
+      female_staff_remainder_mode: formData.female_staff_remainder_mode,
+      male_staff_remainder_mode: formData.male_staff_remainder_mode,
+      aggregated: {
+        single: aggSingle,
+        double: aggDouble,
+        triple: aggTriple,
+        total_rooms: aggTotalRooms
       }
-      if (onNext) onNext();
-    } catch (err) {
-      console.error("Save error:", err);
-    } finally {
-      setIsSubmitting(false);
     }
-  };
+  }), [formData, aggSingle, aggDouble, aggTriple, aggTotalRooms]);
+
+  useAutosave(onSave, autosavePayload);
 
   /**
    * Helper component rendering one of the 6 cards exactly matching the screenshot
@@ -520,7 +508,7 @@ export default function Step3Participants({ trip, onSave, onNext, onPrev }) {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={(e) => e.preventDefault()} className="space-y-4">
       
       {/* Header Bar matching layout */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -537,14 +525,6 @@ export default function Step3Participants({ trip, onSave, onNext, onPrev }) {
             className="px-5 py-2 rounded-xl bg-[#FEF9EE] hover:bg-[#FDF3DE] text-slate-700 font-bold text-xs border border-[#F2E8D5] transition-all cursor-pointer"
           >
             Back
-          </button>
-          
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="px-5 py-2 rounded-xl bg-[#FACC15] hover:bg-[#EAB308] text-slate-900 font-bold text-xs shadow-2xs transition-all cursor-pointer"
-          >
-            {isSubmitting ? 'Saving...' : 'Save & proceed'}
           </button>
         </div>
       </div>
@@ -796,7 +776,7 @@ export default function Step3Participants({ trip, onSave, onNext, onPrev }) {
       </div>
 
       {/* Bottom Navigation Buttons */}
-      <div className="flex justify-between items-center pt-4 border-t border-slate-100">
+      <div className="flex justify-start items-center pt-4 border-t border-slate-100">
         <button
           type="button"
           onClick={onPrev}
@@ -804,15 +784,6 @@ export default function Step3Participants({ trip, onSave, onNext, onPrev }) {
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Classification</span>
-        </button>
-
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="flex items-center space-x-2 px-6 py-2.5 rounded-2xl bg-[#FACC15] hover:bg-[#EAB308] text-slate-900 font-bold text-sm shadow-sm transition-all cursor-pointer"
-        >
-          <span>{isSubmitting ? 'Saving...' : 'Save & Proceed to Accommodation'}</span>
-          <ArrowRight className="w-4 h-4" />
         </button>
       </div>
 
