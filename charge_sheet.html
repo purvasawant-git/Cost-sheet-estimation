@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>VExplore Costing Dashboard v3</title>
+<style>
+:root{
+  --blue:#1a73e8; --blue-tint:#e8f0fe; --green:#0f9d58;
+  --red:#d93025; --gray:#5f6368; --border:#dadce0;
+  --bg:#f8f9fa; --card:#fff; --amber:#f0c36d;
+}
+*{box-sizing:border-box;font-family:'Segoe UI',Roboto,sans-serif}
+body{margin:0;background:var(--bg);color:#202124;font-size:13px}
+header{background:#202124;color:#fff;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+header h1{margin:0;font-size:18px;font-weight:600}
+header p{margin:2px 0 0;font-size:12px;opacity:.75}
+header .actions{display:flex;gap:8px}
+button{padding:6px 14px;border:none;border-radius:4px;font-size:12px;font-weight:600;cursor:pointer}
+.btn-primary{background:var(--blue);color:#fff}
+.btn-secondary{background:#fff;color:#202124;border:1px solid var(--border)}
+.btn-danger{background:#fce8e6;color:var(--red)}
+.btn-mini{padding:2px 8px;font-size:11px}
+.tabs{display:flex;background:#fff;border-bottom:1px solid var(--border);overflow-x:auto}
+.tab{padding:10px 18px;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap;font-weight:500;color:var(--gray)}
+.tab.active{color:var(--blue);border-bottom-color:var(--blue)}
+.panel{display:none;padding:16px}
+.panel.active{display:block}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:12px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px;grid-column:span 12}
+.card h3{margin:0 0 10px;font-size:14px;font-weight:600;border-bottom:1px solid var(--border);padding-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{padding:6px 8px;border-bottom:1px solid #eee;text-align:left}
+th{background:#f1f3f4;font-weight:600;color:#3c4043}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+input,select{width:100%;padding:5px 7px;border:1px solid var(--border);border-radius:4px;font-size:12px;background:var(--blue-tint);color:#202124}
+input:focus,select:focus{outline:2px solid var(--blue);outline-offset:-1px}
+.calc{background:#fff;border-color:transparent;color:#202124;font-weight:500}
+.calc.green{color:var(--green)}
+.kpi{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dotted #eee}
+.kpi b{font-variant-numeric:tabular-nums}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600}
+.badge.ok{background:#e6f4ea;color:var(--green)}
+.badge.warn{background:#fef7e0;color:#b06000}
+.badge.bad{background:#fce8e6;color:var(--red)}
+.row{display:flex;gap:8px;align-items:center;margin:6px 0}
+.row label{flex:1;color:var(--gray)}
+.row input,.row select{flex:0 0 140px}
+.footnote{font-size:11px;color:var(--gray);margin-top:8px}
+.tier1{grid-column:span 6}
+.tier2{grid-column:span 4}
+.tier3{grid-column:span 3}
+@media(max-width:1000px){.tier1,.tier2,.tier3{grid-column:span 12}}
+.subhead{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--gray);margin:10px 0 4px;font-weight:600}
+.muted{color:var(--gray);font-size:11px}
+.hotel-block{border:1px solid var(--border);border-radius:6px;padding:10px;margin-bottom:12px;background:#fbfcfe}
+.hotel-header{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.hotel-header input{width:auto;flex:1;min-width:140px}
+.unassigned{background:#fff3cd;border:1px solid var(--amber);color:#7a5b00;padding:6px 10px;border-radius:4px;font-size:12px;font-weight:600;margin-bottom:8px;display:flex;justify-content:space-between}
+.unassigned.done{background:#e6f4ea;border-color:var(--green);color:var(--green)}
+.grand-totals{background:#f1f3f4;padding:8px 10px;border-radius:4px;margin-top:8px;display:flex;justify-content:space-between;font-weight:600;font-size:12px}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>VExplore Education &amp; Trips — Master Costing Dashboard</h1>
+    <p>Dynamic web replica · Domestic &amp; International Cost Sheets · v3</p>
+  </div>
+  <div class="actions">
+    <button class="btn-secondary" id="btn-reset">Restore Defaults</button>
+    <button class="btn-primary" id="btn-save">💾 Save All Changes</button>
+  </div>
+</header>
+
+<div class="tabs">
+  <div class="tab active" data-tab="dashboard">Dashboard</div>
+  <div class="tab" data-tab="domestic">Domestic Cost Sheet</div>
+  <div class="tab" data-tab="international">International Cost Sheet</div>
+  <div class="tab" data-tab="bva">Budget vs Actual</div>
+  <div class="tab" data-tab="settings">Settings &amp; Dropdowns</div>
+</div>
+
+<!-- ================= DASHBOARD ================= -->
+<div class="panel active" id="panel-dashboard">
+  <div class="grid">
+    <div class="card tier1">
+      <h3>1. Active Trips — Executive Comparison</h3>
+      <table>
+        <thead><tr><th>Metric</th><th>Domestic</th><th>International</th><th>Notes</th></tr></thead>
+        <tbody id="dash-compare"></tbody>
+      </table>
+    </div>
+    <div class="card tier2">
+      <h3>2. Cost by Category (Domestic Quoted vs Actual)</h3>
+      <table>
+        <thead><tr><th>Category</th><th>Quoted</th><th>Actual</th><th>Variance</th></tr></thead>
+        <tbody id="dash-category"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ================= DOMESTIC ================= -->
+<div class="panel" id="panel-domestic">
+  <div class="grid">
+
+    <div class="card tier1">
+      <h3>1. Trip Header</h3>
+      <div class="row"><label>Trip Title</label><input id="d_title" value="Rocksport Thane"/></div>
+      <div class="row"><label>Institution / Client</label><input id="d_client" value="CNM School"/></div>
+      <div class="row"><label>Designation</label><input id="d_desig" value="Head of Department"/></div>
+      <div class="row"><label>Nights</label><input id="d_nights" type="number" value="1"/></div>
+      <div class="row"><label>Days (Auto)</label><input class="calc" id="d_days" readonly/></div>
+    </div>
+
+    <div class="card tier2">
+      <h3>2. Trip Configuration</h3>
+      <div class="row"><label>Trip Category</label>
+        <select id="d_cat"><option>Domestic</option><option>International</option></select>
+      </div>
+      <div class="row"><label>Trip Type</label>
+        <select id="d_type"><option>Institute Trip</option><option>Commercial Trip</option><option>FIT Trip</option></select>
+      </div>
+      <div class="row"><label>Planning Mode</label>
+        <select id="d_plan"><option>Self-Planned</option><option>Tour-Planned</option></select>
+      </div>
+      <div class="footnote">Tax, margin, and fee values are in the Settings tab.</div>
+    </div>
+
+    <div class="card tier1">
+      <h3>3. Participants <span class="muted" id="d_partmode"></span></h3>
+      <div id="d-participants"></div>
+    </div>
+
+    <div class="card">
+      <h3>4. Rooming Engine · Multi-Hotel
+        <button class="btn-secondary btn-mini" id="d-add-hotel">+ Add Hotel</button>
+      </h3>
+      <div id="d-hotels"></div>
+    </div>
+
+    <div class="card">
+      <h3>5. Itemized Cost Breakdown</h3>
+      <table>
+        <thead><tr>
+          <th>Category</th><th>Item</th><th>Applies To</th><th>Qty</th>
+          <th>Nights/Days</th><th>Unit Rate</th><th>Total (INR)</th><th>Per Pax</th>
+        </tr></thead>
+        <tbody id="d-items"></tbody>
+        <tfoot><tr style="background:#f1f3f4;font-weight:600">
+          <td colspan="6">SUBTOTAL — Direct Trip Cost</td>
+          <td class="num" id="d_subtotal"></td>
+          <td class="num" id="d_subperpax"></td>
+        </tr></tfoot>
+      </table>
+    </div>
+
+    <div class="card">
+      <h3>6. Commercial Waterfall</h3>
+      <table>
+        <thead><tr><th>Stage</th><th>Description</th><th>Basis</th><th>Trip Total (INR)</th><th>Per Paying Pax</th></tr></thead>
+        <tbody id="d-waterfall"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ================= INTERNATIONAL ================= -->
+<div class="panel" id="panel-international">
+  <div class="grid">
+
+    <div class="card tier1">
+      <h3>1. Trip Header</h3>
+      <div class="row"><label>Trip Title</label><input id="i_title" value="Berlin - Paris Educational Tour"/></div>
+      <div class="row"><label>Institution / Client</label><input id="i_client" value="MPSTME / NMIMS"/></div>
+      <div class="row"><label>Designation</label><input id="i_desig" value="Program Director"/></div>
+      <div class="row"><label>Nights</label><input id="i_nights" type="number" value="10"/></div>
+      <div class="row"><label>Days (Auto)</label><input class="calc" id="i_days" readonly/></div>
+    </div>
+
+    <div class="card tier2">
+      <h3>2. Trip Configuration</h3>
+      <div class="row"><label>Trip Category</label>
+        <select id="i_cat"><option>International</option><option>Domestic</option></select>
+      </div>
+      <div class="row"><label>Trip Type</label>
+        <select id="i_type"><option>Institute Trip</option><option>Commercial Trip</option><option>FIT Trip</option></select>
+      </div>
+      <div class="row"><label>Planning Mode</label>
+        <select id="i_plan"><option>Self-Planned</option><option>Tour-Planned</option></select>
+      </div>
+      <div class="row"><label>Primary FX</label><select id="i_currency"></select></div>
+      <div class="footnote">Tax, margin, and FX cushion are in the Settings tab.</div>
+    </div>
+
+    <div class="card tier1">
+      <h3>3. Participants <span class="muted" id="i_partmode"></span></h3>
+      <div id="i-participants"></div>
+    </div>
+
+    <div class="card">
+      <h3>4. Rooming Engine · Multi-Hotel
+        <button class="btn-secondary btn-mini" id="i-add-hotel">+ Add Hotel</button>
+      </h3>
+      <div id="i-hotels"></div>
+    </div>
+
+    <div class="card">
+      <h3>5. Multi-Currency Cost Ledger</h3>
+      <table>
+        <thead><tr>
+          <th>Category</th><th>Item</th><th>Curr</th><th>Eff. FX</th>
+          <th>Qty × Nights</th><th>Unit Rate</th><th>Total (INR)</th><th>Per Pax</th>
+        </tr></thead>
+        <tbody id="i-items"></tbody>
+        <tfoot><tr style="background:#f1f3f4;font-weight:600">
+          <td colspan="6">SUBTOTAL — Direct International Cost</td>
+          <td class="num" id="i_subtotal"></td>
+          <td class="num" id="i_subperpax"></td>
+        </tr></tfoot>
+      </table>
+    </div>
+
+    <div class="card">
+      <h3>6. Commercial Waterfall</h3>
+      <table>
+        <thead><tr><th>Stage</th><th>Description</th><th>Basis</th><th>Trip Total (INR)</th><th>Per Pax</th></tr></thead>
+        <tbody id="i-waterfall"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ================= BVA ================= -->
+<div class="panel" id="panel-bva">
+  <div class="grid">
+    <div class="card">
+      <h3>1. Realized Trip P&amp;L Snapshot</h3>
+      <div id="bva-snapshot"></div>
+    </div>
+    <div class="card">
+      <h3>2. Line-Item Budget vs Actual</h3>
+      <table>
+        <thead><tr>
+          <th>Category</th><th>Item</th><th>Quoted</th><th>Actual</th>
+          <th>Variance</th><th>Var %</th><th>Alert</th><th>Vendor</th><th>Status</th>
+        </tr></thead>
+        <tbody id="bva-ledger"></tbody>
+        <tfoot><tr style="background:#f1f3f4;font-weight:600">
+          <td colspan="2">TOTAL</td>
+          <td class="num" id="bva-qtotal"></td><td class="num" id="bva-atotal"></td>
+          <td class="num" id="bva-vtotal"></td><td class="num" id="bva-vpct"></td>
+          <td colspan="3" id="bva-flag"></td>
+        </tr></tfoot>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ================= SETTINGS ================= -->
+<div class="panel" id="panel-settings">
+  <div class="grid">
+    <div class="card tier2">
+      <h3>1. FX Rates &amp; Buffer</h3>
+      <table>
+        <thead><tr><th>Currency</th><th>Base Rate (INR)</th></tr></thead>
+        <tbody id="fx-rates"></tbody>
+      </table>
+      <div class="row" style="margin-top:10px"><label>Default FX Cushion %</label><input id="s_fxcushion" type="number" step="0.01" value="0.02"/></div>
+    </div>
+    <div class="card tier2">
+      <h3>2. Tax &amp; Margin Defaults</h3>
+      <div class="row"><label>Default GST Rate</label><input id="s_gst" type="number" step="0.01" value="0.05"/></div>
+      <div class="row"><label>Default Intl TCS</label><input id="s_tcs" type="number" step="0.01" value="0.05"/></div>
+      <div class="row"><label>Admin Fee (INR)</label><input id="s_admin" type="number" value="1000"/></div>
+      <div class="row"><label>Intl Admin Fee (INR)</label><input id="s_adminintl" type="number" value="5000"/></div>
+      <div class="row"><label>Target Margin %</label><input id="s_targetmargin" type="number" step="0.01" value="0.12"/></div>
+      <div class="row"><label>Min Healthy Margin %</label><input id="s_minmargin" type="number" step="0.01" value="0.10"/></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   HELPERS
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const fmt = n => (Math.round((Number(n)||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
+const fmtCur = n => '₹ ' + fmt(n);
+const ceil = n => Math.ceil(n);
+const pct = n => ((Number(n)||0)*100).toFixed(2) + '%';
+const uid = () => 'h' + Math.random().toString(36).slice(2,8);
+
+/* ============================================================
+   DEFAULT STATE
+   ============================================================ */
+function defaultState(){
+  return {
+    settings: {
+      fx: { INR:1, EUR:94, USD:84.5, CHF:96.5, AED:23, GBP:108, SGD:63.5 },
+      gst: 0.05, tcs: 0.05, fxCushion: 0.02,
+      minMargin: 0.10, targetMargin: 0.12,
+      admin: 1000, adminIntl: 5000
+    },
+    domestic: {
+      title:'Rocksport Thane', client:'CNM School', desig:'Head of Department',
+      nights:1,
+      cat:'Domestic', type:'Institute Trip', plan:'Self-Planned',
+      maleStudents:50, femaleStudents:50,
+      maleChildren:0, femaleChildren:0,
+      maleAdults:0, femaleAdults:0,
+      /* manually entered */
+      facultyCount: 8, maleFaculty: 4,
+      tmCount: 2, maleTM: 1,
+      hotels: [
+        { id: uid(), name:'Hotel 1', nights:1, rooms:[
+          { id: uid(), name:'Double Sharing', occupancy:2, paxCovered:96, foc:0, rate:5670, curr:'INR' },
+          { id: uid(), name:'Triple Sharing', occupancy:3, paxCovered:14, foc:0, rate:7570, curr:'INR' },
+        ]}
+      ],
+      items: [
+        { cat:'Transport',     item:'AC Coach - Modern (35-Seater)', applies:'Per Bus',       qty:3,   nights:1,      rate:26000 },
+        { cat:'Transport',     item:'Train / Flight Tickets',        applies:'All Pax',       qty:null,nights:1,      rate:0 },
+        /* accommodation is auto-derived from hotels — items here are OTHER categories only */
+        { cat:'Meals',         item:'Breakfast (Day 1)',             applies:'All Pax',       qty:null,nights:null,   rate:100 },
+        { cat:'Meals',         item:'Lunch',                         applies:'All Pax',       qty:null,nights:null,   rate:1000 },
+        { cat:'Meals',         item:'Dinner / Evening Snacks',       applies:'All Pax',       qty:null,nights:null,   rate:200 },
+        { cat:'Activities',    item:'Rocksport Activity Entry',      applies:'All Pax',       qty:null,nights:1,      rate:1500 },
+        { cat:'Extras',        item:'Travel Insurance',              applies:'All Pax',       qty:null,nights:1,      rate:80 },
+        { cat:'Extras',        item:'Tour Manager Allowance',        applies:'Faculty & TMs', qty:null,nights:null,   rate:0 },
+        { cat:'Overheads',     item:'Misc / Contingency',            applies:'All Pax',       qty:null,nights:1,      rate:500 },
+        { cat:'Overheads',     item:'Mineral Water',                 applies:'All Pax',       qty:null,nights:1,      rate:50 },
+        { cat:'Overheads',     item:'Gifts / Goodies',               applies:'All Pax',       qty:null,nights:1,      rate:200 },
+        { cat:'Overheads',     item:'DJ Night',                      applies:'Lump Sum',      qty:1,   nights:1,      rate:10000 },
+      ]
+    },
+    international: {
+      title:'Berlin - Paris Educational Tour', client:'MPSTME / NMIMS', desig:'Program Director',
+      nights:10, currency:'EUR',
+      cat:'International', type:'Institute Trip', plan:'Self-Planned',
+      maleStudents:40, femaleStudents:40,
+      maleChildren:0, femaleChildren:0,
+      maleAdults:0, femaleAdults:0,
+      facultyCount:5, maleFaculty:3,
+      tmCount:2, maleTM:1,
+      hotels: [
+        { id: uid(), name:'Hotel 1', nights:5, rooms:[
+          { id: uid(), name:'Student Twin', occupancy:2, paxCovered:80, foc:0, rate:160, curr:'EUR' },
+          { id: uid(), name:'Faculty Single', occupancy:1, paxCovered:5, foc:0, rate:115, curr:'EUR' },
+          { id: uid(), name:'TM Twin', occupancy:2, paxCovered:2, foc:0, rate:160, curr:'EUR' },
+        ]},
+        { id: uid(), name:'Hotel 2', nights:5, rooms:[
+          { id: uid(), name:'Student Twin', occupancy:2, paxCovered:80, foc:0, rate:160, curr:'EUR' },
+          { id: uid(), name:'Faculty Single', occupancy:1, paxCovered:5, foc:0, rate:115, curr:'EUR' },
+          { id: uid(), name:'TM Twin', occupancy:2, paxCovered:2, foc:0, rate:160, curr:'EUR' },
+        ]}
+      ],
+      items: [
+        { cat:'Main Transit',   item:'International Return Airfare',   curr:'INR', qty:null, unit:85000 },
+        { cat:'Main Transit',   item:'Business Class Upgrade',         curr:'INR', qty:0,    unit:250000 },
+        { cat:'Extras',         item:'Schengen Visa & Insurance',      curr:'INR', qty:null, unit:14500 },
+        { cat:'Local Transport',item:'Private Coach Transfers',        curr:'EUR', qty:1,    unit:8500 },
+        { cat:'Meals',          item:'Daily Lunches / Dinners',        curr:'EUR', qty:null, unit:22 },
+        { cat:'Activities',     item:'Museum & Sightseeing Entries',   curr:'EUR', qty:null, unit:95 },
+        { cat:'Extras',         item:'Consultation / Academic Fees',   curr:'EUR', qty:1,    unit:2500 },
+        { cat:'Extras',         item:'Driver & Hotel Tips (2/pax/day)',curr:'EUR', qty:null, unit:2 },
+        { cat:'Extras',         item:'Tour Manager Daily Allowance',   curr:'EUR', qty:null, unit:50 },
+        { cat:'Overheads',      item:'Mineral Water (2/day)',          curr:'EUR', qty:null, unit:0.6 },
+        { cat:'Overheads',      item:'Student Dockets, Kits & Gifts',  curr:'INR', qty:null, unit:1200 },
+        { cat:'Overheads',      item:'Misc / Contingency',             curr:'EUR', qty:null, unit:25 },
+      ]
+    },
+    bva: {
+      actuals: [84000,0,11000,115500,21000,165000,8800,0,48000,5800,22000,12000],
+      vendors: ['Modern Travels #INV-401','N/A','En-route Caterers #CT-12','Rocksport Catering #RS-89','Local Bakery #BK-04','Rocksport Park #RP-991','Tata AIG Policy #TA-22','N/A','Petty Cash Voucher #PC-09','Bisleri Dist. #BD-33','VExplore Merch #VM-11','DJ Sound Pro #DJ-07'],
+      status: ['Paid','Paid','Paid','Advance Paid','Paid','Paid','Paid','Paid','Paid','Paid','Paid','Pending']
+    }
+  };
+}
+
+/* Load from localStorage or defaults */
+function loadState(){
+  try {
+    const raw = localStorage.getItem('vexplore_v3');
+    if (raw) return JSON.parse(raw);
+  } catch(e) {}
+  return defaultState();
+}
+let state = loadState();
+
+function persist(){
+  try { localStorage.setItem('vexplore_v3', JSON.stringify(state)); } catch(e){}
+}
+
+/* ============================================================
+   PARTICIPANT DERIVATION
+   ============================================================ */
+function deriveParticipants(T){
+  const isInstitute = T.type === 'Institute Trip';
+
+  const malePaying   = isInstitute ? Number(T.maleStudents) : Number(T.maleChildren) + Number(T.maleAdults);
+  const femalePaying = isInstitute ? Number(T.femaleStudents) : Number(T.femaleChildren) + Number(T.femaleAdults);
+  const payingTotal  = malePaying + femalePaying;
+
+  const facTotal   = Number(T.facultyCount);
+  const tmTotal    = Number(T.tmCount);
+
+  /* split manual faculty/TM by gender proportionally to paying gender split */
+  const facMale = payingTotal > 0 ? Math.round(facTotal * malePaying / payingTotal) : 0;
+  const facFemale = facTotal - facMale;
+  const tmMale = payingTotal > 0 ? Math.round(tmTotal * malePaying / payingTotal) : 0;
+  const tmFemale = tmTotal - tmMale;
+
+  const maleStaffTotal   = Number(T.maleFaculty ?? facMale);
+  const femaleStaffTotal = facTotal + tmTotal - maleStaffTotal;
+
+  const totalHC   = payingTotal + facTotal + tmTotal;
+  const payingDiv = isInstitute ? payingTotal : totalHC;
+
+  return {
+    malePaying, femalePaying, payingTotal,
+    facTotal, facMale, facFemale,
+    tmTotal, tmMale, tmFemale,
+    maleStaffTotal, femaleStaffTotal,
+    totalHC, payingDiv
+  };
+}
+
+/* ============================================================
+   ROOMING ENGINE · per hotel, per room type
+   Each hotel has { id, name, nights, rooms:[ {id, name, occupancy, paxCovered, rate, curr} ] }
+   For each room row: compute rooms needed with gender split, and detect leftover pax.
+   ============================================================ */
+function calcHotel(H, P){
+  let totalMalePax = P.malePaying + Number(P.maleStaffTotal);
+  let totalFemalePax = P.femalePaying + Number(P.femaleStaffTotal);
+  const totalPax = totalMalePax + totalFemalePax;
+
+  /* Allocate pax proportionally to each row, capped by remaining */
+  const maleRemaining = { v: totalMalePax };
+  const femaleRemaining = { v: totalFemalePax };
+
+  const rows = H.rooms.map(r => {
+    const paxWant = Math.max(0, Number(r.paxCovered) || 0);
+    const occ = Math.max(1, Number(r.occupancy) || 1);
+
+    /* take proportionally from remaining pools */
+    const maleWant = (maleRemaining.v + femaleRemaining.v) > 0
+      ? Math.round(paxWant * maleRemaining.v / (maleRemaining.v + femaleRemaining.v))
+      : 0;
+    const femaleWant = paxWant - maleWant;
+
+    const maleTake = Math.min(maleRemaining.v, maleWant);
+    const femaleTake = Math.min(femaleRemaining.v, femaleWant);
+
+    maleRemaining.v -= maleTake;
+    femaleRemaining.v -= femaleTake;
+
+    const malePax   = maleTake;
+    const femalePax = femaleTake;
+    const rowPax    = malePax + femalePax;
+    const rowsM = ceil(malePax / occ);
+    const rowsF = ceil(femalePax / occ);
+    const rooms = rowsM + rowsF;
+    const rate  = Number(r.rate || 0);
+    const nights = Number(H.nights || 0);
+    const foc   = Math.min(Math.max(0, Number(r.foc) || 0), rowPax);
+    const perPersonRate = rate / occ;
+    const focExemption  = foc * perPersonRate * nights;
+    const cost  = Math.max(0, rooms * rate * nights - focExemption);
+
+    return {...r, malePax, femalePax, rowsM, rowsF, rooms, foc, perPersonRate, focExemption, cost};
+  });
+
+  const totalRooms  = rows.reduce((s,r)=>s+r.rooms,0);
+  const totalCost   = rows.reduce((s,r)=>s+r.cost,0);
+  const totalFoc    = rows.reduce((s,r)=>s+r.foc,0);
+  const totalFocExemption = rows.reduce((s,r)=>s+r.focExemption,0);
+  const assignedPax = rows.reduce((s,r)=>s+r.malePax + r.femalePax,0);
+  const unassigned  = totalPax - assignedPax;
+
+  return { rows, totalRooms, totalCost, totalFoc, totalFocExemption, unassigned, totalPax, totalMalePax, totalFemalePax };
+}
+
+function calcAllHotels(T, P){
+  const hotels = T.hotels.map(H => ({...H, ...calcHotel(H, P)}));
+  const totalRooms = hotels.reduce((s,h)=>s+h.totalRooms,0);
+  const totalCost  = hotels.reduce((s,h)=>s+h.totalCost,0);
+  const unassigned = hotels.reduce((s,h)=>s+h.unassigned,0);
+  return { hotels, totalRooms, totalCost, unassigned };
+}
+
+/* ============================================================
+   DOMESTIC CALC
+   ============================================================ */
+function calcDomestic(){
+  const D = state.domestic;
+  const P = deriveParticipants(D);
+  const H = calcAllHotels(D, P);
+
+  let itemsTotal = 0;
+  const itemRows = D.items.map(it => {
+    let qty = it.qty, nights = it.nights, rate = it.rate;
+    if (it.applies === 'All Pax') {
+      qty = P.totalHC; nights = nights ?? D.nights;
+    } else if (it.applies === 'Faculty & TMs') {
+      qty = P.facTotal + P.tmTotal; nights = nights ?? (D.nights + 1);
+    } else if (it.applies === 'Per Bus') {
+      qty = qty ?? 3;
+    }
+    const total = (Number(qty)||0) * (Number(nights)||0) * (Number(rate)||0);
+    itemsTotal += total;
+    return {...it, qty, nights, rate, total};
+  });
+
+  const direct = itemsTotal + H.totalCost;
+
+  const admin  = Number(state.settings.admin);
+  const margin = (direct + admin) * Number(state.settings.targetMargin);
+  const taxable = direct + admin + margin;
+  const gst = taxable * Number(state.settings.gst);
+  const postGst = taxable + gst;
+  const tcsRate = D.cat === 'International' ? state.settings.tcs : 0;
+  const tcs = postGst * tcsRate;
+  const grand = postGst + tcs;
+  const marginPct = taxable > 0 ? margin/taxable : 0;
+
+  return {P, H, itemRows, subtotal: direct, direct, admin, margin, taxable, gst, postGst, tcs, grand, marginPct,
+          perPax: grand/(P.payingDiv||1)};
+}
+
+/* ============================================================
+   INTERNATIONAL CALC
+   ============================================================ */
+function activeFx(curr){
+  const base = state.settings.fx[curr] || 1;
+  return curr === 'INR' ? 1 : base * (1 + (Number(state.international.cushion) || state.settings.fxCushion));
+}
+
+function calcInternational(){
+  const I = state.international;
+  const P = deriveParticipants(I);
+  const H = calcAllHotels(I, P);
+
+  /* hotel cost in INR */
+  let hotelCostINR = 0;
+  H.hotels.forEach(h => h.rows.forEach(r => {
+    const fx = activeFx(r.curr || I.currency);
+    hotelCostINR += r.cost * fx;
+  }));
+
+  let itemsTotal = 0;
+  const itemRows = I.items.map(it => {
+    let qty = it.qty, unit = it.unit, curr = it.curr;
+    if (qty === null || qty === undefined) {
+      if (it.cat === 'Meals')                    qty = P.totalHC * (I.nights + 1);
+      else if (it.item.includes('Tips'))         qty = P.totalHC * (I.nights + 1);
+      else if (it.item.includes('Water'))        qty = P.totalHC * (I.nights + 1) * 2;
+      else if (it.item.includes('Allowance'))    qty = (P.facTotal + P.tmTotal) * (I.nights + 1);
+      else                                       qty = P.totalHC;
+    }
+    const fx = activeFx(curr);
+    const total = (Number(qty)||0) * (Number(unit)||0) * fx;
+    itemsTotal += total;
+    return {...it, qty, unit, curr, fx, total};
+  });
+
+  const direct = itemsTotal + hotelCostINR;
+  const admin  = Number(state.settings.adminIntl);
+  const margin = (direct + admin) * Number(state.settings.targetMargin);
+  const taxable = direct + admin + margin;
+  const gst = taxable * Number(state.settings.gst);
+  const postGst = taxable + gst;
+  const tcs = postGst * state.settings.tcs;
+  const grand = postGst + tcs;
+  const marginPct = taxable > 0 ? margin/taxable : 0;
+
+  return {P, H, hotelCostINR, itemRows, subtotal: direct, direct, admin, margin, taxable, gst, postGst, tcs, grand, marginPct,
+          perPax: grand/(P.payingDiv||1)};
+}
+
+/* ============================================================
+   RENDER — Participants
+   ============================================================ */
+function renderParticipants(containerId, T, P){
+  const isInstitute = T.type === 'Institute Trip';
+  let html = '';
+
+  if (isInstitute) {
+    html += `<div class="subhead">Students (paying)</div>
+      <div class="row"><label>Male Student</label><input type="number" data-part="${containerId}" data-k="maleStudents" value="${T.maleStudents}"/></div>
+      <div class="row"><label>Female Student</label><input type="number" data-part="${containerId}" data-k="femaleStudents" value="${T.femaleStudents}"/></div>`;
+  } else {
+    html += `<div class="subhead">Children (paying)</div>
+      <div class="row"><label>Male Child</label><input type="number" data-part="${containerId}" data-k="maleChildren" value="${T.maleChildren}"/></div>
+      <div class="row"><label>Female Child</label><input type="number" data-part="${containerId}" data-k="femaleChildren" value="${T.femaleChildren}"/></div>
+      <div class="subhead">Adults (paying)</div>
+      <div class="row"><label>Male Adult</label><input type="number" data-part="${containerId}" data-k="maleAdults" value="${T.maleAdults}"/></div>
+      <div class="row"><label>Female Adult</label><input type="number" data-part="${containerId}" data-k="femaleAdults" value="${T.femaleAdults}"/></div>`;
+  }
+
+  html += `<div class="subhead">Staff (manual entry)</div>
+    <div class="row"><label>Faculty Count</label><input type="number" data-part="${containerId}" data-k="facultyCount" value="${T.facultyCount}"/></div>
+    <div class="row"><label>Male Faculty</label><input type="number" data-part="${containerId}" data-k="maleFaculty" value="${T.maleFaculty}"/></div>
+    <div class="row"><label>Tour Manager Count</label><input type="number" data-part="${containerId}" data-k="tmCount" value="${T.tmCount}"/></div>
+    <div class="row"><label>Male Tour Managers</label><input type="number" data-part="${containerId}" data-k="maleTM" value="${T.maleTM}"/></div>
+    <div class="kpi" style="margin-top:8px;border-top:1px solid var(--border);padding-top:8px">
+      <span><b>TOTAL HEADCOUNT</b></span><b class="calc green">${P.totalHC}</b>
+    </div>
+    <div class="kpi"><span>Paying Divisor</span><b>${P.payingDiv}</b></div>
+    <div class="kpi"><span>Male Paying / Female Paying</span><b>${P.malePaying} / ${P.femalePaying}</b></div>
+    <div class="kpi"><span>Male Staff / Female Staff</span><b>${P.maleStaffTotal} / ${P.femaleStaffTotal}</b></div>`;
+
+  $(containerId).innerHTML = html;
+}
+
+/* ============================================================
+   RENDER — Hotels (Rooming Engine)
+   ============================================================ */
+function renderHotels(containerId, side, T, Hcalc, showCurrency){
+  const hotelsHtml = Hcalc.hotels.map((H, hIdx) => {
+    const unassignedCls = H.unassigned === 0 ? 'done' : '';
+    const unassignedTxt = H.unassigned === 0
+      ? `✓ All ${H.totalPax} pax assigned`
+      : `⚠ ${H.unassigned} pax unassigned (of ${H.totalPax})`;
+
+    const rowsHtml = H.rows.map((r, rIdx) => `
+      <tr>
+        <td><input value="${r.name}" data-side="${side}" data-room="${H.id}|${r.id}" data-k="name"/></td>
+        <td><input type="number" min="1" value="${r.occupancy}" data-side="${side}" data-room="${H.id}|${r.id}" data-k="occupancy"/></td>
+        <td><input type="number" min="0" value="${r.paxCovered}" data-side="${side}" data-room="${H.id}|${r.id}" data-k="paxCovered"/></td>
+        <td><input type="number" min="0" value="${r.foc ?? 0}" data-side="${side}" data-room="${H.id}|${r.id}" data-k="foc" title="FOC pax in this room type (exempts 1 person share = Rate/Occupancy per FOC)"/></td>
+        <td class="muted">M:${r.malePax} · F:${r.femalePax}</td>
+        <td class="calc num">${r.rooms} <span class="muted">(M:${r.rowsM}·F:${r.rowsF})</span></td>
+        <td><input type="number" min="0" value="${r.rate}" data-side="${side}" data-room="${H.id}|${r.id}" data-k="rate"/></td>
+        ${showCurrency ? `<td>${r.curr || 'EUR'}</td>` : ''}
+        <td class="num muted">${r.focExemption > 0 ? '-' + fmt(r.focExemption) : '0'}</td>
+        <td class="calc num">${fmt(r.cost)}</td>
+        <td><button class="btn-danger btn-mini" data-del-room="${side}|${H.id}|${r.id}">×</button></td>
+      </tr>
+    `).join('');
+
+    return `
+      <div class="hotel-block">
+        <div class="hotel-header">
+          <input value="${H.name}" data-side="${side}" data-hotel="${H.id}" data-k="name" placeholder="Hotel name (optional)"/>
+          <label class="muted">Nights:&nbsp;</label>
+          <input type="number" min="0" value="${H.nights}" data-side="${side}" data-hotel="${H.id}" data-k="nights" style="flex:0 0 80px"/>
+          <button class="btn-secondary btn-mini" data-add-room="${side}|${H.id}">+ Add Room Type</button>
+          <button class="btn-danger btn-mini" data-del-hotel="${side}|${H.id}">Remove Hotel</button>
+        </div>
+        <div class="unassigned ${unassignedCls}">
+          <span>${unassignedTxt}</span>
+          <span>Rooms: ${H.totalRooms} · Cost: ${fmt(H.totalCost)} ${showCurrency ? H.rooms[0]?.curr||'' : '₹'}</span>
+        </div>
+        <table>
+          <thead><tr>
+            <th>Room Name (optional)</th><th>Occupancy</th><th>Pax Covered</th><th>FOC Pax</th>
+            <th>Gender Split</th><th>Rooms Needed</th><th>Rate/Rm/Night</th>
+            ${showCurrency ? '<th>Curr</th>' : ''}
+            <th>FOC Exempt</th><th>Total Cost</th><th></th>
+          </tr></thead>
+          <tbody>${rowsHtml || `<tr><td colspan="${showCurrency ? 11 : 10}" class="muted">No room types yet. Click + Add Room Type.</td></tr>`}</tbody>
+        </table>
+        <div class="grand-totals">
+          <span>Hotel Total Rooms: <b>${H.totalRooms}</b></span>
+          ${H.totalFoc > 0 ? `<span>FOC Exempt (${H.totalFoc} pax): <b>-${fmt(H.totalFocExemption)} ${showCurrency ? H.rooms[0]?.curr||'' : '₹'}</b></span>` : ''}
+          <span>Hotel Total Cost: <b>${fmt(H.totalCost)} ${showCurrency ? H.rooms[0]?.curr||'' : '₹'}</b></span>
+        </div>
+      </div>`;
+  }).join('');
+
+  const grandTotals = `
+    <div class="grand-totals" style="background:#e6f4ea;color:#0f9d58;font-size:13px">
+      <span><b>ALL HOTELS — Total Rooms: ${Hcalc.totalRooms}</b></span>
+      <span><b>Total Accommodation Cost: ${fmt(Hcalc.totalCost)} ${showCurrency ? '₹equivalent' : '₹'}</b></span>
+      <span><b>${Hcalc.unassigned === 0 ? '✓ All pax assigned' : '⚠ ' + Hcalc.unassigned + ' pax unassigned across hotels'}</b></span>
+    </div>`;
+
+  $(containerId).innerHTML = hotelsHtml + grandTotals;
+}
+
+/* ============================================================
+   RENDER — Dashboard
+   ============================================================ */
+function renderDashboard(d, i){
+  const rows = [
+    ['Trip Title', state.domestic.title, state.international.title, 'Active working sheet'],
+    ['Institution / Client', state.domestic.client, state.international.client, state.domestic.desig + ' · ' + state.international.desig],
+    ['Category / Type / Plan', `${state.domestic.cat} · ${state.domestic.type}`, `${state.international.cat} · ${state.international.type}`, `${state.domestic.plan} / ${state.international.plan}`],
+    ['Nights / Days', `${state.domestic.nights} / ${state.domestic.nights+1}`, `${state.international.nights} / ${state.international.nights+1}`, 'Auto day count'],
+    ['Total Pax', `${d.P.totalHC} (${d.P.payingDiv} paying)`, `${i.P.totalHC} (${i.P.payingDiv} paying)`, `M:${d.P.malePaying+d.P.maleStaffTotal} / F:${d.P.femalePaying+d.P.femaleStaffTotal}`],
+    ['Total Rooms', d.H.totalRooms, i.H.totalRooms, 'Gender-aware'],
+    ['Direct Trip Cost', fmtCur(d.direct), fmtCur(i.direct), 'Pre-admin, pre-margin'],
+    ['Taxable Quote', fmtCur(d.taxable), fmtCur(i.taxable), 'Includes admin + margin'],
+    ['GST + TCS', fmtCur(d.gst+d.tcs), fmtCur(i.gst+i.tcs), 'TCS Intl only'],
+    ['Grand Total Payable', fmtCur(d.grand), fmtCur(i.grand), 'Final client invoice'],
+    ['Quote / Paying Pax', fmtCur(d.perPax), fmtCur(i.perPax), 'Per paying student'],
+    ['Net Profit', fmtCur(d.margin), fmtCur(i.margin), 'VExplore margin'],
+    ['Margin %', pct(d.marginPct), pct(i.marginPct), 'Target set in Settings'],
+  ];
+  $('dash-compare').innerHTML = rows.map(r =>
+    `<tr><td><b>${r[0]}</b></td><td class="num">${r[1]}</td><td class="num">${r[2]}</td><td class="muted">${r[3]}</td></tr>`
+  ).join('');
+
+  const cats = ['Transport','Accommodation','Meals','Activities','Extras','Overheads'];
+  let qT=0, aT=0;
+  const catRows = cats.map(c => {
+    let quoted = d.itemRows.filter(x=>x.cat===c).reduce((s,x)=>s+x.total,0);
+    if (c === 'Accommodation') quoted += d.H.totalCost;
+    const actual = state.bva.actuals[cats.indexOf(c)] || 0;
+    qT+=quoted; aT+=actual;
+    const v = actual - quoted;
+    return `<tr><td>${c}</td><td class="num">${fmt(quoted)}</td><td class="num">${fmt(actual)}</td>
+      <td class="num"><span class="badge ${v>0?'bad':'ok'}">${v>=0?'+':''}${fmt(v)}</span></td></tr>`;
+  }).join('');
+  $('dash-category').innerHTML = catRows +
+    `<tr style="background:#f1f3f4;font-weight:600"><td>TOTAL</td><td class="num">${fmt(qT)}</td><td class="num">${fmt(aT)}</td><td class="num">${fmt(aT-qT)}</td></tr>`;
+}
+
+/* ============================================================
+   RENDER — Domestic
+   ============================================================ */
+function renderDomestic(){
+  const D = state.domestic;
+  const r = calcDomestic();
+
+  $('d_days').value = D.nights + 1;
+  $('d_partmode').textContent = `· ${D.type}`;
+  renderParticipants('d-participants', D, r.P);
+  renderHotels('d-hotels', 'domestic', D, r.H, false);
+
+  $('d-items').innerHTML = r.itemRows.map((it, idx) => `
+    <tr>
+      <td>${it.cat}</td><td>${it.item}</td><td>${it.applies}</td>
+      <td class="calc num">${it.qty ?? ''}</td>
+      <td class="calc num">${it.nights ?? ''}</td>
+      <td class="num"><input type="number" data-side="domestic" data-item="${idx}" data-k="rate" value="${it.rate ?? 0}"/></td>
+      <td class="calc num">${fmt(it.total)}</td>
+      <td class="num">${fmt(it.total/(r.P.payingDiv||1))}</td>
+    </tr>`).join('');
+  $('d_subtotal').textContent = fmt(r.subtotal);
+  $('d_subperpax').textContent = fmt(r.subtotal/(r.P.payingDiv||1));
+
+  $('d-waterfall').innerHTML = [
+    ['1. Direct Cost','Items + Accommodation','Sum', r.direct],
+    ['2. Admin Fee','Settings','Flat', r.admin],
+    ['3. Margin',pct(state.settings.targetMargin),'(Direct+Admin)×Margin', r.margin],
+    ['4. Taxable Value','Pre-GST','Direct+Admin+Margin', r.taxable],
+    ['5. GST',pct(state.settings.gst),'Taxable×GST', r.gst],
+    ['6. Post-GST','Incl. GST','Taxable+GST', r.postGst],
+    ['7. TCS',pct(r.tcs>0?state.settings.tcs:0),'Post-GST×TCS', r.tcs],
+    ['8. GRAND TOTAL','FINAL PAYABLE','Post-GST+TCS', r.grand],
+  ].map(([a,b,c,v]) => `<tr><td><b>${a}</b></td><td>${b}</td><td class="muted">${c}</td>
+    <td class="num calc">${fmt(v)}</td><td class="num">${fmt(v/(r.P.payingDiv||1))}</td></tr>`).join('')
+    + `<tr style="background:#e6f4ea;font-weight:600"><td colspan="3">Net Profit</td>
+       <td class="num">${fmt(r.margin)}</td><td class="num">${pct(r.marginPct)}</td></tr>`;
+}
+
+/* ============================================================
+   RENDER — International
+   ============================================================ */
+function renderInternational(){
+  const I = state.international;
+  const r = calcInternational();
+
+  const curSel = $('i_currency');
+  if (!curSel.options.length) {
+    Object.keys(state.settings.fx).forEach(c => {
+      const o = document.createElement('option'); o.value = c; o.textContent = c; curSel.appendChild(o);
+    });
+  }
+  curSel.value = I.currency;
+
+  $('i_days').value = I.nights + 1;
+  $('i_partmode').textContent = `· ${I.type}`;
+  renderParticipants('i-participants', I, r.P);
+  renderHotels('i-hotels', 'international', I, r.H, true);
+
+  $('i-items').innerHTML = r.itemRows.map((it, idx) => `
+    <tr>
+      <td>${it.cat}</td><td>${it.item}</td><td>${it.curr}</td>
+      <td class="num">${it.fx.toFixed(2)}</td>
+      <td class="calc num">${it.qty}</td>
+      <td class="num"><input type="number" data-side="international" data-item="${idx}" data-k="unit" value="${it.unit ?? 0}"/></td>
+      <td class="calc num">${fmt(it.total)}</td>
+      <td class="num">${fmt(it.total/(r.P.payingDiv||1))}</td>
+    </tr>`).join('');
+  $('i_subtotal').textContent = fmt(r.subtotal);
+  $('i_subperpax').textContent = fmt(r.subtotal/(r.P.payingDiv||1));
+
+  $('i-waterfall').innerHTML = [
+    ['1. Direct Cost','Items + Accommodation','Sum (INR)', r.direct],
+    ['2. Admin Fee','Settings','Flat INR', r.admin],
+    ['3. Margin',pct(state.settings.targetMargin),'(Direct+Admin)×Margin', r.margin],
+    ['4. Taxable Value','Pre-GST','Direct+Admin+Margin', r.taxable],
+    ['5. GST',pct(state.settings.gst),'Taxable×GST', r.gst],
+    ['6. Post-GST','Incl. GST','Taxable+GST', r.postGst],
+    ['7. TCS',pct(state.settings.tcs),'Post-GST×TCS', r.tcs],
+    ['8. GRAND TOTAL','FINAL QUOTE','Post-GST+TCS', r.grand],
+  ].map(([a,b,c,v]) => `<tr><td><b>${a}</b></td><td>${b}</td><td class="muted">${c}</td>
+    <td class="num calc">${fmt(v)}</td><td class="num">${fmt(v/(r.P.payingDiv||1))}</td></tr>`).join('')
+    + `<tr style="background:#e6f4ea;font-weight:600"><td colspan="3">Net Profit</td>
+       <td class="num">${fmt(r.margin)}</td><td class="num">${pct(r.marginPct)}</td></tr>`;
+}
+
+/* ============================================================
+   RENDER — BVA
+   ============================================================ */
+function renderBVA(){
+  const d = calcDomestic();
+  const B = state.bva;
+
+  const qRevenue = d.taxable, qProfit = d.margin;
+  const aDirect = B.actuals.reduce((s,x)=>s+(Number(x)||0),0);
+  const aProfit = qRevenue - aDirect - d.admin;
+  const aMargin = qRevenue > 0 ? aProfit/qRevenue : 0;
+
+  $('bva-snapshot').innerHTML = `
+    <div class="kpi"><span>Quoted Direct Cost</span><b>${fmtCur(d.direct)}</b></div>
+    <div class="kpi"><span>Actual Direct Cost</span><b>${fmtCur(aDirect)}</b></div>
+    <div class="kpi"><span>Net Cost Variance</span><b style="color:${aDirect-d.direct>0?'#d93025':'#0f9d58'}">${fmtCur(aDirect-d.direct)}</b></div>
+    <div class="kpi"><span>Quoted Client Revenue (Pre-GST)</span><b>${fmtCur(qRevenue)}</b></div>
+    <div class="kpi"><span>Quoted Profit</span><b>${fmtCur(qProfit)}</b></div>
+    <div class="kpi"><span>Realized Net Profit</span><b>${fmtCur(aProfit)}</b></div>
+    <div class="kpi"><span>Quoted Margin %</span><b>${pct(d.marginPct)}</b></div>
+    <div class="kpi"><span>Realized Margin %</span><b>${pct(aMargin)}</b></div>
+    <div class="kpi"><span>Margin Erosion / Gain</span>
+      <b style="color:${aMargin-d.marginPct<0?'#d93025':'#0f9d58'}">${pct(aMargin-d.marginPct)}</b></div>`;
+}
+
+function renderBVALedger(){
+  const cats = ['Transport','Accommodation','Meals','Activities','Extras','Overheads'];
+  const d = calcDomestic();
+  const B = state.bva;
+  let qT=0, aT=0;
+
+  const rows = cats.map((cat, idx) => {
+    let q = d.itemRows.filter(x=>x.cat===cat).reduce((s,x)=>s+x.total,0);
+    if (cat === 'Accommodation') q += d.H.totalCost;
+    const a = Number(B.actuals[idx]) || 0;
+    const v = a - q;
+    const vp = q > 0 ? v/q : (a>0?1:0);
+    qT += q; aT += a;
+    let flag = 'ON BUDGET', cls='ok';
+    if (vp > 0.1) { flag='OVERRUN >10%'; cls='bad'; }
+    else if (vp > 0) { flag='SLIGHT OVERRUN'; cls='warn'; }
+    else if (vp < 0) { flag='SAVINGS'; cls='ok'; }
+    return `<tr>
+      <td>${cat}</td><td>All items</td>
+      <td class="num">${fmt(q)}</td>
+      <td class="num"><input type="number" data-bva="${idx}" value="${a}"/></td>
+      <td class="num">${fmt(v)}</td>
+      <td class="num">${pct(vp)}</td>
+      <td><span class="badge ${cls}">${flag}</span></td>
+      <td>${B.vendors[idx]}</td><td>${B.status[idx]}</td>
+    </tr>`;
+  }).join('');
+
+  $('bva-ledger').innerHTML = rows;
+  $('bva-qtotal').textContent = fmt(qT);
+  $('bva-atotal').textContent = fmt(aT);
+  $('bva-vtotal').textContent = fmt(aT-qT);
+  $('bva-vpct').textContent = pct(qT>0?(aT-qT)/qT:0);
+  $('bva-flag').innerHTML = qT>0 && (aT-qT)/qT > 0.05
+    ? '<span class="badge bad">OVER BUDGET</span>'
+    : '<span class="badge ok">WITHIN TOLERANCE</span>';
+}
+
+/* ============================================================
+   RENDER — Settings
+   ============================================================ */
+function renderSettings(){
+  $('fx-rates').innerHTML = Object.entries(state.settings.fx).map(([c,r]) =>
+    `<tr><td>${c}</td><td><input type="number" data-fx="${c}" value="${r}" ${c==='INR'?'readonly':''}/></td></tr>`
+  ).join('');
+  $('s_gst').value = state.settings.gst;
+  $('s_tcs').value = state.settings.tcs;
+  $('s_fxcushion').value = state.settings.fxCushion;
+  $('s_minmargin').value = state.settings.minMargin;
+  $('s_targetmargin').value = state.settings.targetMargin;
+  $('s_admin').value = state.settings.admin;
+  $('s_adminintl').value = state.settings.adminIntl;
+}
+
+/* ============================================================
+   MASTER RECALC
+   ============================================================ */
+function recalc(){
+  state.settings.gst        = Number($('s_gst').value) || 0.05;
+  state.settings.tcs        = Number($('s_tcs').value) || 0.05;
+  state.settings.fxCushion  = Number($('s_fxcushion').value) || 0.02;
+  state.settings.minMargin  = Number($('s_minmargin').value) || 0.10;
+  state.settings.targetMargin = Number($('s_targetmargin').value) || 0.12;
+  state.settings.admin      = Number($('s_admin').value) || 0;
+  state.settings.adminIntl  = Number($('s_adminintl').value) || 0;
+
+  const d = calcDomestic();
+  const i = calcInternational();
+  renderDashboard(d, i);
+  renderDomestic();
+  renderInternational();
+  renderBVA();
+  renderBVALedger();
+  renderSettings();
+  persist();
+}
+
+/* ============================================================
+   EVENT WIRING
+   ============================================================ */
+document.querySelectorAll('.tab').forEach(t => {
+  t.onclick = () => {
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    $('panel-'+t.dataset.tab).classList.add('active');
+  };
+});
+
+document.addEventListener('input', e => {
+  const t = e.target;
+  const D = state.domestic, I = state.international;
+
+  /* Domestic header */
+  const idMapD = { d_title:'title', d_client:'client', d_desig:'desig', d_nights:'nights' };
+  if (idMapD[t.id]) {
+    const k = idMapD[t.id];
+    D[k] = (k === 'nights') ? Number(t.value) : t.value;
+    recalc(); return;
+  }
+  if (t.id === 'd_cat')  { D.cat = t.value; recalc(); return; }
+  if (t.id === 'd_type') { D.type = t.value; recalc(); return; }
+  if (t.id === 'd_plan') { D.plan = t.value; recalc(); return; }
+
+  /* International header */
+  const idMapI = { i_title:'title', i_client:'client', i_desig:'desig', i_nights:'nights' };
+  if (idMapI[t.id]) {
+    const k = idMapI[t.id];
+    I[k] = (k === 'nights') ? Number(t.value) : t.value;
+    recalc(); return;
+  }
+  if (t.id === 'i_cat')  { I.cat = t.value; recalc(); return; }
+  if (t.id === 'i_type') { I.type = t.value; recalc(); return; }
+  if (t.id === 'i_plan') { I.plan = t.value; recalc(); return; }
+  if (t.id === 'i_currency') { I.currency = t.value; recalc(); return; }
+
+  /* Participant inputs */
+  if (t.dataset.part) {
+    const side = t.dataset.part === 'd-participants' ? D : I;
+    const k = t.dataset.k;
+    side[k] = Number(t.value) || 0;
+    recalc(); return;
+  }
+
+  /* Hotel name / nights */
+  if (t.dataset.hotel) {
+    const side = t.dataset.side === 'domestic' ? D : I;
+    const hotel = side.hotels.find(h => h.id === t.dataset.hotel);
+    if (hotel) {
+      hotel[t.dataset.k] = (t.dataset.k === 'nights') ? Number(t.value) : t.value;
+      recalc();
+    }
+    return;
+  }
+
+  /* Room row inputs */
+  if (t.dataset.room) {
+    const [hId, rId] = t.dataset.room.split('|');
+    const side = t.dataset.side === 'domestic' ? D : I;
+    const hotel = side.hotels.find(h => h.id === hId);
+    const room = hotel?.rooms.find(r => r.id === rId);
+    if (room) {
+      const k = t.dataset.k;
+      room[k] = (k === 'name' || k === 'curr') ? t.value : (Number(t.value) || 0);
+      recalc();
+    }
+    return;
+  }
+
+  /* Item rate/unit overrides */
+  if (t.dataset.item !== undefined) {
+    const side = t.dataset.side === 'domestic' ? D : I;
+    const k = t.dataset.k;
+    side.items[Number(t.dataset.item)][k] = Number(t.value) || 0;
+    recalc(); return;
+  }
+
+  /* BVA */
+  if (t.dataset.bva !== undefined) {
+    state.bva.actuals[Number(t.dataset.bva)] = Number(t.value) || 0;
+    recalc(); return;
+  }
+
+  /* FX */
+  if (t.dataset.fx) {
+    state.settings.fx[t.dataset.fx] = Number(t.value) || 1;
+    recalc(); return;
+  }
+
+  /* Settings */
+  if (['s_gst','s_tcs','s_fxcushion','s_minmargin','s_targetmargin','s_admin','s_adminintl'].includes(t.id)) recalc();
+});
+
+/* Add / delete hotel & room buttons */
+document.addEventListener('click', e => {
+  const t = e.target;
+  const D = state.domestic, I = state.international;
+
+  if (t.id === 'd-add-hotel') {
+    D.hotels.push({ id: uid(), name:`Hotel ${D.hotels.length+1}`, nights:1,
+      rooms: [{ id: uid(), name:'Double Sharing', occupancy:2, paxCovered:0, foc:0, rate:0, curr:'INR' }]});
+    recalc(); return;
+  }
+  if (t.id === 'i-add-hotel') {
+    I.hotels.push({ id: uid(), name:`Hotel ${I.hotels.length+1}`, nights:1,
+      rooms: [{ id: uid(), name:'Twin Sharing', occupancy:2, paxCovered:0, foc:0, rate:0, curr:I.currency }]});
+    recalc(); return;
+  }
+
+  if (t.dataset.addRoom) {
+    const [sideKey, hId] = t.dataset.addRoom.split('|');
+    const side = sideKey === 'domestic' ? D : I;
+    const hotel = side.hotels.find(h => h.id === hId);
+    if (hotel) {
+      hotel.rooms.push({ id: uid(), name:'Room Type', occupancy:2, paxCovered:0, foc:0, rate:0, curr: sideKey==='international' ? I.currency : 'INR' });
+      recalc();
+    }
+    return;
+  }
+  if (t.dataset.delRoom) {
+    const [sideKey, hId, rId] = t.dataset.delRoom.split('|');
+    const side = sideKey === 'domestic' ? D : I;
+    const hotel = side.hotels.find(h => h.id === hId);
+    if (hotel) {
+      hotel.rooms = hotel.rooms.filter(r => r.id !== rId);
+      recalc();
+    }
+    return;
+  }
+  if (t.dataset.delHotel) {
+    const [sideKey, hId] = t.dataset.delHotel.split('|');
+    const side = sideKey === 'domestic' ? D : I;
+    side.hotels = side.hotels.filter(h => h.id !== hId);
+    recalc(); return;
+  }
+});
+
+/* Save / Reset buttons */
+$('btn-save').onclick = () => {
+  persist();
+  alert('✓ All changes saved locally. They will survive page refresh.');
+};
+$('btn-reset').onclick = () => {
+  if (confirm('Reset all data to factory defaults? This cannot be undone.')) {
+    localStorage.removeItem('vexplore_v3');
+    state = defaultState();
+    recalc();
+  }
+};
+
+/* ============================================================
+   INIT
+   ============================================================ */
+$('d_cat').value  = state.domestic.cat;
+$('d_type').value = state.domestic.type;
+$('d_plan').value = state.domestic.plan;
+$('i_cat').value  = state.international.cat;
+$('i_type').value = state.international.type;
+$('i_plan').value = state.international.plan;
+
+recalc();
+</script>
+</body>
+</html>
