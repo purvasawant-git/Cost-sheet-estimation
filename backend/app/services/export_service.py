@@ -19,13 +19,19 @@ def export_trip_to_excel(trip: Trip) -> io.BytesIO:
     ws = wb.active
     ws.title = "Cost Sheet"
 
-    # Single sheet, gridlines off, Arial 10, portrait, fit to 1 page wide
+    # Single sheet, gridlines off, portrait, fit to 1 page wide, compact margins
     ws.views.sheetView[0].showGridLines = False
     ws.page_setup.orientation = ws.ORIENTATION_PORTRAIT
     ws.page_setup.paperSize = ws.PAPERSIZE_A4
     ws.page_setup.fitToWidth = 1
     ws.page_setup.fitToHeight = 0
     ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.page_margins.left = 0.25
+    ws.page_margins.right = 0.25
+    ws.page_margins.top = 0.3
+    ws.page_margins.bottom = 0.3
+    ws.page_margins.header = 0.15
+    ws.page_margins.footer = 0.15
 
     # Palette
     NAVY_HEX = "14213D"
@@ -42,18 +48,18 @@ def export_trip_to_excel(trip: Trip) -> io.BytesIO:
     cream_fill = PatternFill(start_color=PALE_YELLOW_HEX, end_color=PALE_YELLOW_HEX, fill_type="solid")
     grey_band_fill = PatternFill(start_color=GREY_BAND_HEX, end_color=GREY_BAND_HEX, fill_type="solid")
 
-    # Fonts (Arial throughout)
-    title_font = Font(name="Arial", size=14, bold=True, color=WHITE_HEX)
-    legend_font = Font(name="Arial", size=9, italic=True, color=MUTED_GREY_HEX)
-    sec_bar_font = Font(name="Arial", size=11, bold=True, color=NAVY_HEX)
-    header_font = Font(name="Arial", size=10, bold=True, color=WHITE_HEX)
-    band_font = Font(name="Arial", size=10, bold=True, color=NAVY_HEX)
+    # Fonts (Arial throughout — sized for crisp readability on A4)
+    title_font = Font(name="Arial", size=15, bold=True, color=WHITE_HEX)
+    legend_font = Font(name="Arial", size=9.5, italic=True, color=MUTED_GREY_HEX)
+    sec_bar_font = Font(name="Arial", size=12, bold=True, color=NAVY_HEX)
+    header_font = Font(name="Arial", size=10.5, bold=True, color=WHITE_HEX)
+    band_font = Font(name="Arial", size=10.5, bold=True, color=NAVY_HEX)
     
-    label_font = Font(name="Arial", size=9.5, color=MUTED_GREY_HEX)
-    input_font = Font(name="Arial", size=10, bold=True, color=BLUE_INPUT_HEX)
-    calc_font = Font(name="Arial", size=10, bold=True, color=BLACK_CALC_HEX)
-    note_font = Font(name="Arial", size=8.5, italic=True, color=MUTED_GREY_HEX)
-    regular_font = Font(name="Arial", size=9.5, color=BLACK_CALC_HEX)
+    label_font = Font(name="Arial", size=10, color=MUTED_GREY_HEX)
+    input_font = Font(name="Arial", size=10.5, bold=True, color=BLUE_INPUT_HEX)
+    calc_font = Font(name="Arial", size=10.5, bold=True, color=BLACK_CALC_HEX)
+    note_font = Font(name="Arial", size=9.5, italic=True, color=MUTED_GREY_HEX)
+    regular_font = Font(name="Arial", size=10, color=BLACK_CALC_HEX)
 
     # Borders
     hairline_border = Border(bottom=Side(style='hair', color=BORDER_HAIR_HEX))
@@ -1057,18 +1063,18 @@ def export_trip_to_excel(trip: Trip) -> io.BytesIO:
     dv_status.add("H5")
 
     # -------------------------------------------------------------------------
-    # COLUMN WIDTHS (fit 1 page wide in portrait)
+    # COLUMN WIDTHS (compact proportions so A4 fit-to-width keeps text large)
     # -------------------------------------------------------------------------
     col_widths = {
-        "A": 16,  # Item / Labels / Date
-        "B": 22,  # Vendor / Detail / Value
-        "C": 18,  # City / Location / Total Students
-        "D": 16,  # From / Faculty / Rate %
-        "E": 18,  # To / Faculty / Notes
-        "F": 16,  # Qty / Plan / Staff / Notes
-        "G": 16,  # Rate / Staff / Notes
-        "H": 20,  # Total / Grand Total Pax / Amount (INR)
-        "I": 20,  # Per Payable / Paying Pax / Per Student (INR)
+        "A": 13,  # Item / Labels / Date
+        "B": 16,  # Vendor / Detail / Value
+        "C": 13,  # City / Location / Total Students
+        "D": 12,  # From / Faculty / Rate %
+        "E": 14,  # To / Faculty / Notes
+        "F": 10,  # Qty / Plan / Staff / Notes
+        "G": 11,  # Rate / Staff / Notes
+        "H": 13,  # Total / Grand Total Pax / Amount (INR)
+        "I": 13,  # Per Payable / Paying Pax / Per Student (INR)
     }
     for col_letter, width in col_widths.items():
         ws.column_dimensions[col_letter].width = width
