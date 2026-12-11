@@ -19,12 +19,12 @@ def export_trip_to_excel(trip: Trip) -> io.BytesIO:
     ws = wb.active
     ws.title = "Cost Sheet"
 
-    # Single sheet, gridlines off, portrait, fit to 1 page wide, compact margins
+    # Single sheet, gridlines off, portrait, fit to 1 A4 page (1 wide x 1 tall), compact margins
     ws.views.sheetView[0].showGridLines = False
     ws.page_setup.orientation = ws.ORIENTATION_PORTRAIT
     ws.page_setup.paperSize = ws.PAPERSIZE_A4
     ws.page_setup.fitToWidth = 1
-    ws.page_setup.fitToHeight = 0
+    ws.page_setup.fitToHeight = 1
     ws.sheet_properties.pageSetUpPr.fitToPage = True
     ws.page_margins.left = 0.25
     ws.page_margins.right = 0.25
