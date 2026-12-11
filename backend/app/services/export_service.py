@@ -130,10 +130,9 @@ def export_trip_to_excel(trip: Trip) -> io.BytesIO:
 
     # 4 pairs per row (labels in A,C,E,G; values in B,D,F,H)
     # Row 4: Trip Name (B4), Client (D4), Category (F4), Trip Type (H4)
-    # Row 5: Origin (B5), Destination (D5), Mode (F5), Status (H5)
+    # Row 5: Origin (B5), Destination (D5), Planned By (F5), Status (H5)
     # Row 6: Start Date (B6), End Date (D6), Duration (F6), Created By (H6)
-    # Row 7: Currency (B7), Exchange Rate (D7), Hotel (F7), Meal Plan (H7)
-    # Row 8: Vehicle (B8), Version (D8), Created Date (F8), Spacer (H8)
+    # Row 7: Currency (B7), Exchange Rate (D7), Version (F7), FOC Free Pax (H7)
     category_val = trip.category.name if trip.category else "Domestic"
     trip_type_val = trip.trip_type.name if trip.trip_type else "Institute Trip"
 
@@ -160,7 +159,7 @@ def export_trip_to_excel(trip: Trip) -> io.BytesIO:
         [
             ("Origin City", info.origin_city if info and info.origin_city else "-", "input", None),
             ("Primary Destination", info.primary_destination if info and info.primary_destination else "-", "input", None),
-            ("Planning Mode", trip.planning_mode.name if trip.planning_mode else "Self-Planned", "input", None),
+            ("Planned By", "DMC" if getattr(trip, 'is_dmc', False) else "Vexplore", "input", None),
             ("Status", trip.status or "Draft", "input", None),
         ],
         [
@@ -172,13 +171,7 @@ def export_trip_to_excel(trip: Trip) -> io.BytesIO:
         [
             ("Currency", info.currency if info and info.currency else "INR", "input", None),
             ("Exchange Rate", float(info.exchange_rate if info and info.exchange_rate else 1.0), "input", FMT_AMOUNT),
-            ("Hotel Category", info.hotel_category if info and info.hotel_category else "Standard", "input", None),
-            ("Meal Plan", info.meal_plan if info and info.meal_plan else "Full Board", "input", None),
-        ],
-        [
-            ("Vehicle Type", info.vehicle_type if info and info.vehicle_type else "-", "input", None),
             ("Version", trip.version or 1, "regular", FMT_INTEGER),
-            ("DMC Trip", "Yes" if getattr(trip, 'is_dmc', False) else "No", "input", None),
             ("FOC Free Pax", f"{int(getattr(trip.participants, 'foc_count', 0) or 0)} Pax ({getattr(trip.participants, 'foc_room_type', 'Single') or 'Single'} Free)" if (trip.participants and getattr(trip.participants, 'foc_count', 0)) else "0 Pax", "input", None),
         ]
     ]
