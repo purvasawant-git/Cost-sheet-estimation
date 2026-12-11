@@ -39,7 +39,7 @@ def export_trip_to_excel(trip: Trip) -> io.BytesIO:
     PALE_YELLOW_HEX = "FFF0C2"
     GREY_BAND_HEX = "EEF1F6"
     MUTED_GREY_HEX = "595959"
-    BLUE_INPUT_HEX = "1D4ED8"
+    BLUE_INPUT_HEX = "000000"
     BLACK_CALC_HEX = "000000"
     WHITE_HEX = "FFFFFF"
     BORDER_HAIR_HEX = "D9D9D9"
