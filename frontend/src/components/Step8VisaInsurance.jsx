@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { getCurrencySymbol } from '../utils/currencies';
 import { useAutosave } from '../hooks/useAutosave';
+import { getRosterTotalPax } from '../utils/participants';
 
 export default function Step8VisaInsurance({ trip, onSave, onNext, onPrev }) {
   const currency = trip?.basic_info?.currency || 'INR';
@@ -17,12 +18,8 @@ export default function Step8VisaInsurance({ trip, onSave, onNext, onPrev }) {
   const [costCurrencyMode, setCostCurrencyMode] = useState(currency);
   const activeSymbol = costCurrencyMode === 'INR' ? '₹' : currencySymbol;
 
-  // Authoritative passenger count from Step 2 (Participants)
-  const totalStudents = Number(trip?.participants?.girls_count || 0) + Number(trip?.participants?.boys_count || 0);
-  const totalFaculty = Number(trip?.participants?.female_faculty_count || 0) + Number(trip?.participants?.male_faculty_count || 0);
-  const totalStaff = Number(trip?.participants?.female_staff_count || trip?.participants?.tour_managers_count || 0) + 
-                     Number(trip?.participants?.male_staff_count || trip?.participants?.local_guides_count || 0);
-  const rosterPax = totalStudents + totalFaculty + totalStaff || 0;
+  // Authoritative passenger count from Participants tab (single shared function)
+  const rosterPax = getRosterTotalPax(trip);
 
   const [passengerCount, setPassengerCount] = useState(rosterPax > 0 ? rosterPax : 1);
 
@@ -345,7 +342,10 @@ export default function Step8VisaInsurance({ trip, onSave, onNext, onPrev }) {
                     <span className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
                       Total Cost
                     </span>
-                    <div className="font-black text-slate-900 text-base whitespace-nowrap">
+                    <div
+                      className="font-black text-slate-900 text-base whitespace-nowrap cursor-help"
+                      title={`${(costCurrencyMode === 'INR' && currency !== 'INR' ? rateVal * exchangeRate : rateVal).toFixed(2)} × ${paxForThis} = ${activeSymbol}${displaySubtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                    >
                       {activeSymbol}{displaySubtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </div>
                     {currency !== 'INR' && (

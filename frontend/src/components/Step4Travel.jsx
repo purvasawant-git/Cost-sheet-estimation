@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { ArrowLeft, Plus, Trash2, CheckCircle2, AlertCircle, Plane, Bus, Train as TrainIcon, Users, Calculator } from 'lucide-react';
 import { getCurrencySymbol } from '../utils/currencies';
 import { useAutosave } from '../hooks/useAutosave';
+import { getRosterTotalPax } from '../utils/participants';
 
 export default function Step4Travel({ trip, onSave, onNext, onPrev }) {
   const [activeMode, setActiveMode] = useState('Flight'); // 'Flight' | 'Bus' | 'Train'
@@ -10,12 +11,8 @@ export default function Step4Travel({ trip, onSave, onNext, onPrev }) {
   const exchangeRate = parseFloat(trip?.basic_info?.exchange_rate) || 1.0;
   const currencySymbol = getCurrencySymbol(currency);
 
-  // Total passengers from demographics
-  const totalStudents = Number(trip?.participants?.girls_count || 0) + Number(trip?.participants?.boys_count || 0);
-  const totalFaculty = Number(trip?.participants?.female_faculty_count || 0) + Number(trip?.participants?.male_faculty_count || 0);
-  const totalStaff = Number(trip?.participants?.female_staff_count || trip?.participants?.tour_managers_count || 0) + 
-                     Number(trip?.participants?.male_staff_count || trip?.participants?.local_guides_count || 0);
-  const totalPax = totalStudents + totalFaculty + totalStaff || 0;
+  // Total passengers from Participants tab (single shared function)
+  const totalPax = getRosterTotalPax(trip);
 
   // Single card default creation
   const createDefaultCard = (mode, index = 1) => {
@@ -182,6 +179,38 @@ export default function Step4Travel({ trip, onSave, onNext, onPrev }) {
       });
     }
   }, [trip?.id]);
+
+  // Keep single-row Flight/Train counts and Bus pax allocations synced when Participants change
+  useEffect(() => {
+    if (totalPax <= 0) return;
+    setTravelData(prev => ({
+      Flight: prev.Flight.map(card => (
+        card.rows?.length === 1 && Number(card.rows[0].count) !== totalPax
+          ? { ...card, rows: [{ ...card.rows[0], count: totalPax }] }
+          : card
+      )),
+      Train: prev.Train.map(card => (
+        card.rows?.length === 1 && Number(card.rows[0].count) !== totalPax
+          ? { ...card, rows: [{ ...card.rows[0], count: totalPax }] }
+          : card
+      )),
+      Bus: prev.Bus.map(card => {
+        const cap = parseInt(card.paxPerBus) || 45;
+        const nextBuses = Math.ceil(totalPax / cap);
+        if (Number(card.totalPaxAllocated) === totalPax && Number(card.busCount) === nextBuses) {
+          return card;
+        }
+        const rawCostPerBus = parseFloat(card.costPerBus) || 0;
+        const nextTotal = card.pricingMode === 'total' ? (parseFloat(card.busTotalCost) || 0) : (rawCostPerBus * nextBuses);
+        return {
+          ...card,
+          totalPaxAllocated: totalPax,
+          busCount: nextBuses,
+          busTotalCost: card.pricingMode === 'total' ? card.busTotalCost : (rawCostPerBus > 0 ? nextTotal : ''),
+        };
+      }),
+    }));
+  }, [totalPax]);
 
   // Card Management
   const addCard = (mode) => {
@@ -830,7 +859,10 @@ export default function Step4Travel({ trip, onSave, onNext, onPrev }) {
                       <span className="text-[11px] font-bold text-slate-300 uppercase tracking-wider block">
                         Total Amount ({bCount} {bCount === 1 ? 'Bus' : 'Buses'})
                       </span>
-                      <div className="text-2xl font-black text-[#FACC15] tracking-tight">
+                      <div
+                        className="text-2xl font-black text-[#FACC15] tracking-tight cursor-help"
+                        title={`${(parseFloat(card.costPerBus) || 0).toLocaleString()} × ${bCount} = ${activeCardSymbol}${totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                      >
                         {activeCardSymbol}{totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </div>
                       <div className="text-[11px] text-slate-300 font-medium">
@@ -1031,7 +1063,10 @@ export default function Step4Travel({ trip, onSave, onNext, onPrev }) {
                         {/* Row Subtotal */}
                         <div className="sm:col-span-2 text-left sm:text-right flex sm:block items-center justify-between pt-1 sm:pt-0">
                           <span className="sm:hidden text-[10px] font-bold text-slate-400 uppercase">Total</span>
-                          <div className="font-black text-slate-900 text-base">
+                          <div
+                            className="font-black text-slate-900 text-base cursor-help"
+                            title={`${rawFare.toLocaleString()} × ${countNum} = ${activeCardSymbol}${rowTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                          >
                             {activeCardSymbol}{rowTotal.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
                           </div>
                           {currency !== 'INR' && rowTotal > 0 && (
@@ -1136,7 +1171,10 @@ export default function Step4Travel({ trip, onSave, onNext, onPrev }) {
                     <td className="py-2.5 px-3 text-right font-bold text-slate-700">
                       {item.currencySymbol}{item.displaySubtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-black text-slate-900">
+                    <td
+                      className="py-2.5 px-3 text-right font-black text-slate-900 cursor-help"
+                      title={`${item.displayFarePerHead.toLocaleString(undefined, { maximumFractionDigits: 2 })} × ${item.count} = ${currencySymbol}${item.subtotalBase.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                    >
                       {currencySymbol}{item.subtotalBase.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
                   </tr>
@@ -1153,7 +1191,10 @@ export default function Step4Travel({ trip, onSave, onNext, onPrev }) {
                   <td className="py-3 px-3 text-right text-xs text-slate-500">
                     {currency !== 'INR' && `₹ ${(grandTotalInBase * exchangeRate).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                   </td>
-                  <td className="py-3 px-3 text-right text-base text-[#92400E]">
+                  <td
+                    className="py-3 px-3 text-right text-base text-[#92400E] cursor-help"
+                    title={`${allSummaryItems.map(i => i.subtotalBase.toLocaleString(undefined, { maximumFractionDigits: 2 })).join(' + ')} = ${currencySymbol}${grandTotalInBase.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                  >
                     {currencySymbol}{grandTotalInBase.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </td>
                 </tr>

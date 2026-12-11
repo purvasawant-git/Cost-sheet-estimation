@@ -202,7 +202,10 @@ export default function Step10Overheads({ trip, onSave, onNext, onPrev }) {
                   <td colSpan="3" className="py-3 px-3 uppercase tracking-wider text-xs">
                     Grand Total Overheads Cost
                   </td>
-                  <td className="py-3 px-3 text-right text-base text-[#92400E]">
+                  <td
+                    className="py-3 px-3 text-right text-base text-[#92400E] cursor-help"
+                    title={`${overheads.map(o => (parseFloat(o.total_cost) || 0).toLocaleString('en-IN')).join(' + ')} = ₹${totalCost.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                  >
                     ₹{totalCost.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </td>
                   <td className="py-3 px-3 text-right text-xs text-slate-500 font-semibold">100%</td>

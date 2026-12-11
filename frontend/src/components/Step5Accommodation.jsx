@@ -3,6 +3,7 @@ import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { api } from '../api/client';
 import { getCurrencySymbol } from '../utils/currencies';
 import { useAutosave } from '../hooks/useAutosave';
+import { getRosterTotalPax } from '../utils/participants';
 
 export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
   const [accommodations, setAccommodations] = useState(trip?.accommodations || []);
@@ -15,15 +16,8 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
   const currencySymbol = getCurrencySymbol(currency);
   const exchangeRate = parseFloat(trip?.basic_info?.exchange_rate) || 1.0;
   
-  // Total roster passengers for DMC mode
-  const rosterTotalPax = (
-    Number(trip?.participants?.girls_count || 0) +
-    Number(trip?.participants?.boys_count || 0) +
-    Number(trip?.participants?.female_faculty_count || 0) +
-    Number(trip?.participants?.male_faculty_count || 0) +
-    Number(trip?.participants?.female_staff_count || 0) +
-    Number(trip?.participants?.male_staff_count || 0)
-  ) || Number(trip?.participants?.total_pax || 0) || 1;
+  // Total roster passengers from Participants tab (single shared function)
+  const rosterTotalPax = getRosterTotalPax(trip) || 1;
   
   // Complimentary non-paying pax for FOC accommodation
   const focCount = Number(trip?.participants?.foc_count || 0);
@@ -1113,7 +1107,10 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
                       <div className="md:col-span-3 text-left md:text-right flex md:block items-center justify-between pt-1 md:pt-0">
                         <span className="md:hidden text-[10px] font-bold text-slate-400 uppercase">Subtotal ({hotelNights}N)</span>
                         <div>
-                          <div className="font-black text-slate-900 text-base whitespace-nowrap">
+                          <div
+                            className="font-black text-slate-900 text-base whitespace-nowrap cursor-help"
+                            title={`${payableSingle} × ${singleRate} × ${hotelNights} = ${cardActiveSymbol}${(cardCurrency === 'INR' && currency !== 'INR' ? singleSubtotal * exchangeRate : singleSubtotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                          >
                             {cardActiveSymbol}{(cardCurrency === 'INR' && currency !== 'INR' ? singleSubtotal * exchangeRate : singleSubtotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </div>
                           {currency !== 'INR' && (
@@ -1180,7 +1177,10 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
                       <div className="md:col-span-3 text-left md:text-right flex md:block items-center justify-between pt-1 md:pt-0">
                         <span className="md:hidden text-[10px] font-bold text-slate-400 uppercase">Subtotal ({hotelNights}N)</span>
                         <div>
-                          <div className="font-black text-slate-900 text-base whitespace-nowrap">
+                          <div
+                            className="font-black text-slate-900 text-base whitespace-nowrap cursor-help"
+                            title={`${freeDbl > 0 ? `(${doubleCount} - ${freeDbl})` : doubleCount} × ${doubleRate} × ${hotelNights} = ${cardActiveSymbol}${(cardCurrency === 'INR' && currency !== 'INR' ? doubleSubtotal * exchangeRate : doubleSubtotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                          >
                             {cardActiveSymbol}{(cardCurrency === 'INR' && currency !== 'INR' ? doubleSubtotal * exchangeRate : doubleSubtotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </div>
                           {currency !== 'INR' && (
@@ -1247,7 +1247,10 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
                       <div className="md:col-span-3 text-left md:text-right flex md:block items-center justify-between pt-1 md:pt-0">
                         <span className="md:hidden text-[10px] font-bold text-slate-400 uppercase">Subtotal ({hotelNights}N)</span>
                         <div>
-                          <div className="font-black text-slate-900 text-base whitespace-nowrap">
+                          <div
+                            className="font-black text-slate-900 text-base whitespace-nowrap cursor-help"
+                            title={`${freeTriple > 0 ? `(${tripleCount} - ${Number.isInteger(freeTriple) ? freeTriple : freeTriple.toFixed(2)})` : tripleCount} × ${tripleRate} × ${hotelNights} = ${cardActiveSymbol}${(cardCurrency === 'INR' && currency !== 'INR' ? tripleSubtotal * exchangeRate : tripleSubtotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                          >
                             {cardActiveSymbol}{(cardCurrency === 'INR' && currency !== 'INR' ? tripleSubtotal * exchangeRate : tripleSubtotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </div>
                           {currency !== 'INR' && (
@@ -1278,7 +1281,10 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
                         {hotelNights} Night{hotelNights !== 1 ? 's' : ''}
                       </div>
                       <div className="md:col-span-3 text-left md:text-right">
-                        <div className="text-slate-900 font-black text-base whitespace-nowrap">
+                        <div
+                          className="text-slate-900 font-black text-base whitespace-nowrap cursor-help"
+                          title={`${singleSubtotal.toFixed(2)} + ${doubleSubtotal.toFixed(2)} + ${tripleSubtotal.toFixed(2)} = ${cardActiveSymbol}${(cardCurrency === 'INR' && currency !== 'INR' ? hotelTotal * exchangeRate : hotelTotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                        >
                           {cardActiveSymbol}{(cardCurrency === 'INR' && currency !== 'INR' ? hotelTotal * exchangeRate : hotelTotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </div>
                         {currency !== 'INR' && (
@@ -1323,7 +1329,10 @@ export default function Step5Accommodation({ trip, onSave, onNext, onPrev }) {
           </span>
         </div>
         <div className="text-right">
-          <span className="text-2xl font-black text-slate-900">
+          <span
+            className="text-2xl font-black text-slate-900 cursor-help"
+            title={`${accommodations.map(a => (parseFloat(a.total_room_cost) || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })).join(' + ')} = ${activeSymbol}${(costCurrencyMode === 'INR' && currency !== 'INR' ? totalCost * exchangeRate : totalCost).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+          >
             {activeSymbol} {(costCurrencyMode === 'INR' && currency !== 'INR' ? totalCost * exchangeRate : totalCost).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </span>
           {currency !== 'INR' && (
