@@ -763,7 +763,7 @@ export default function Step11CostSummary({ trip, canEditTrip = true, hasEditPer
                 </div>
                 <span
                   className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight cursor-help"
-                  title={`${Math.round(quotedCostBeforeTax).toLocaleString('en-IN')} + ${Math.round(gstAmount).toLocaleString('en-IN')}${isDomestic ? '' : ` + ${Math.round(tcsAmount).toLocaleString('en-IN')}`} = ₹${Math.round(grandTotal).toLocaleString('en-IN')}`}
+                  title={`${Math.round(quotedCost).toLocaleString('en-IN')} + ${Math.round(activeGstAmount).toLocaleString('en-IN')}${isDomestic ? '' : ` + ${Math.round(activeTcsAmount).toLocaleString('en-IN')}`} = ₹${Math.round(grandTotal).toLocaleString('en-IN')}`}
                 >
                   ₹{grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
                 </span>
@@ -777,7 +777,7 @@ export default function Step11CostSummary({ trip, canEditTrip = true, hasEditPer
                   </span>
                   <span
                     className="font-bold text-white text-base cursor-help"
-                    title={`${Math.round(netCost).toLocaleString('en-IN')} ÷ ${safePayingStudents} = ₹${Math.round(costPerStudentBeforeTax).toLocaleString('en-IN')}`}
+                    title={`${Math.round(netCost).toLocaleString('en-IN')} ÷ ${currentPayableCount} = ₹${Math.round(costPerStudentBeforeTax).toLocaleString('en-IN')}`}
                   >
                     ₹{costPerStudentBeforeTax.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
                   </span>
