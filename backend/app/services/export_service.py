@@ -19,7 +19,7 @@ def export_trip_to_excel(trip: Trip) -> io.BytesIO:
     ws = wb.active
     ws.title = "Cost Sheet"
 
-    # Single sheet, gridlines off, portrait, fit to 1 A4 page (1 wide x 1 tall), compact margins
+    # Single sheet, gridlines off, portrait, fit to 1 A4 page (1x1), clean header margins
     ws.views.sheetView[0].showGridLines = False
     ws.page_setup.orientation = ws.ORIENTATION_PORTRAIT
     ws.page_setup.paperSize = ws.PAPERSIZE_A4
@@ -28,10 +28,11 @@ def export_trip_to_excel(trip: Trip) -> io.BytesIO:
     ws.sheet_properties.pageSetUpPr.fitToPage = True
     ws.page_margins.left = 0.25
     ws.page_margins.right = 0.25
-    ws.page_margins.top = 0.3
-    ws.page_margins.bottom = 0.3
-    ws.page_margins.header = 0.15
-    ws.page_margins.footer = 0.15
+    ws.page_margins.top = 0.2
+    ws.page_margins.bottom = 0.2
+    ws.page_margins.header = 0.0
+    ws.page_margins.footer = 0.0
+    ws.print_options.horizontalCentered = True
 
     # Palette
     NAVY_HEX = "14213D"
@@ -82,7 +83,7 @@ def export_trip_to_excel(trip: Trip) -> io.BytesIO:
     title_cell.fill = navy_fill
     title_cell.font = title_font
     title_cell.alignment = Alignment(horizontal="center", vertical="center")
-    ws.row_dimensions[current_row].height = 36
+    ws.row_dimensions[current_row].height = 30
     current_row += 1
 
     # -------------------------------------------------------------------------
@@ -93,7 +94,7 @@ def export_trip_to_excel(trip: Trip) -> io.BytesIO:
     legend_cell.value = "Legend: Blue = editable input | Black = calculated."
     legend_cell.font = legend_font
     legend_cell.alignment = Alignment(horizontal="center", vertical="center")
-    ws.row_dimensions[current_row].height = 18
+    ws.row_dimensions[current_row].height = 16
     current_row += 1
 
     def write_section_bar(title: str):
