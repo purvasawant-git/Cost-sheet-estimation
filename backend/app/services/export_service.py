@@ -930,90 +930,6 @@ def export_trip_to_excel(trip: Trip) -> io.BytesIO:
         "Company Margin Amount (= Paying Pax × Margin per Pax)"
     )
 
-    current_row += 1  # spacer
-
-    # -------------------------------------------------------------------------
-    # SECTION 5: APPROVAL HISTORY & AUDIT TRAIL
-    # -------------------------------------------------------------------------
-    write_section_bar("5. APPROVAL HISTORY & AUDIT TRAIL")
-
-    # Navy Header: Date & Time (A:B), Approver (C:D), Action (E), Comment (F:I)
-    ws.row_dimensions[current_row].height = 22
-    ws.merge_cells(start_row=current_row, start_column=1, end_row=current_row, end_column=2)
-    c_ah1 = ws.cell(row=current_row, column=1, value="Date & Time")
-    c_ah1.font = header_font
-    c_ah1.fill = navy_fill
-    c_ah1.alignment = Alignment(horizontal="center", vertical="center")
-
-    for c in range(1, 3):
-        ws.cell(row=current_row, column=c).fill = navy_fill
-        ws.cell(row=current_row, column=c).border = hairline_border
-
-    ws.merge_cells(start_row=current_row, start_column=3, end_row=current_row, end_column=4)
-    c_ah2 = ws.cell(row=current_row, column=3, value="Approver Name")
-    c_ah2.font = header_font
-    c_ah2.fill = navy_fill
-    c_ah2.alignment = Alignment(horizontal="center", vertical="center")
-
-    for c in range(3, 5):
-        ws.cell(row=current_row, column=c).fill = navy_fill
-        ws.cell(row=current_row, column=c).border = hairline_border
-
-    c_ah3 = ws.cell(row=current_row, column=5, value="Action")
-    c_ah3.font = header_font
-    c_ah3.fill = navy_fill
-    c_ah3.alignment = Alignment(horizontal="center", vertical="center")
-    c_ah3.border = hairline_border
-
-    ws.merge_cells(start_row=current_row, start_column=6, end_row=current_row, end_column=9)
-    c_ah4 = ws.cell(row=current_row, column=6, value="Comment / Remarks")
-    c_ah4.font = header_font
-    c_ah4.fill = navy_fill
-    c_ah4.alignment = Alignment(horizontal="left", vertical="center", indent=1)
-
-    for c in range(6, 10):
-        ws.cell(row=current_row, column=c).fill = navy_fill
-        ws.cell(row=current_row, column=c).border = hairline_border
-
-    current_row += 1
-
-    approvals = trip.approvals
-    if not approvals:
-        ws.merge_cells(start_row=current_row, start_column=1, end_row=current_row, end_column=9)
-        no_app_c = ws.cell(row=current_row, column=1, value="No approval actions recorded yet")
-        no_app_c.font = note_font
-        no_app_c.alignment = Alignment(horizontal="center", vertical="center")
-        for c in range(1, 10):
-            ws.cell(row=current_row, column=c).border = hairline_border
-        current_row += 1
-    else:
-        for app in approvals:
-            ws.row_dimensions[current_row].height = 20
-            
-            ws.merge_cells(start_row=current_row, start_column=1, end_row=current_row, end_column=2)
-            d_cell = ws.cell(row=current_row, column=1, value=app.created_at.strftime("%Y-%m-%d %H:%M:%S") if app.created_at else "-")
-            d_cell.font = regular_font
-            d_cell.alignment = Alignment(horizontal="center", vertical="center")
-
-            ws.merge_cells(start_row=current_row, start_column=3, end_row=current_row, end_column=4)
-            name_cell = ws.cell(row=current_row, column=3, value=app.approver.full_name if app.approver else "Super Admin")
-            name_cell.font = regular_font
-            name_cell.alignment = Alignment(horizontal="center", vertical="center")
-
-            act_cell = ws.cell(row=current_row, column=5, value=app.action or "Approved")
-            act_cell.font = calc_font
-            act_cell.alignment = Alignment(horizontal="center", vertical="center")
-
-            ws.merge_cells(start_row=current_row, start_column=6, end_row=current_row, end_column=9)
-            comm_cell = ws.cell(row=current_row, column=6, value=app.comment or "-")
-            comm_cell.font = regular_font
-            comm_cell.alignment = Alignment(horizontal="left", vertical="center", indent=1)
-
-            for c in range(1, 10):
-                ws.cell(row=current_row, column=c).border = hairline_border
-
-            current_row += 1
-
     # -------------------------------------------------------------------------
     # EXCEL DATA VALIDATIONS (Strict User Constraints)
     # -------------------------------------------------------------------------
@@ -1057,21 +973,40 @@ def export_trip_to_excel(trip: Trip) -> io.BytesIO:
     dv_status.add("H5")
 
     # -------------------------------------------------------------------------
-    # COLUMN WIDTHS (compact proportions so A4 fit-to-width keeps text large)
+    # COLUMN WIDTHS (prevent ### on any numeric/date value)
     # -------------------------------------------------------------------------
     col_widths = {
         "A": 13,  # Item / Labels / Date
         "B": 16,  # Vendor / Detail / Value
         "C": 13,  # City / Location / Total Students
-        "D": 12,  # From / Faculty / Rate %
+        "D": 14,  # From / Faculty / Rate % / Dates
         "E": 14,  # To / Faculty / Notes
-        "F": 10,  # Qty / Plan / Staff / Notes
-        "G": 11,  # Rate / Staff / Notes
-        "H": 13,  # Total / Grand Total Pax / Amount (INR)
-        "I": 13,  # Per Payable / Paying Pax / Per Student (INR)
+        "F": 12,  # Qty / Plan / Staff / Notes
+        "G": 15,  # Rate / Staff / Notes
+        "H": 18,  # Total / Grand Total Pax / Amount (INR)
+        "I": 18,  # Per Payable / Paying Pax / Per Student (INR)
     }
-    for col_letter, width in col_widths.items():
-        ws.column_dimensions[col_letter].width = width
+    merged_coords = set()
+    for m_range in ws.merged_cells.ranges:
+        for r in range(m_range.min_row, m_range.max_row + 1):
+            for c in range(m_range.min_col, m_range.max_col + 1):
+                merged_coords.add((r, c))
+
+    for col_letter, base_width in col_widths.items():
+        col_idx = ws[f"{col_letter}1"].column
+        max_len = base_width
+        for r in range(1, ws.max_row + 1):
+            if (r, col_idx) in merged_coords:
+                continue
+            val = ws.cell(row=r, column=col_idx).value
+            if isinstance(val, (int, float, Decimal)):
+                txt_len = len(f"{val:,.2f}") + 3
+                if txt_len > max_len:
+                    max_len = txt_len
+            elif isinstance(val, date):
+                if 13 > max_len:
+                    max_len = 13
+        ws.column_dimensions[col_letter].width = max_len
 
     # Ensure Sheet 1 ("Cost Sheet") is the active sheet on open
     wb.active = 0
